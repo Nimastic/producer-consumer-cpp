@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Producer–Consumer Buffer Structures</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --panel-2: #1d212a;
+      --text: #eceff4;
+      --muted: #9aa3b2;
+      --line: #3b4252;
+      --accent: #66c2ff;
+      --accent-2: #8fef9f;
+      --warn: #ffcf66;
+      --danger: #ff8b8b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 32px;
+    }
+    .sub {
+      color: var(--muted);
+      margin: 0 0 18px;
+      line-height: 1.45;
+      max-width: 85ch;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid #252a35;
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .controls {
+      display: grid;
+      gap: 14px;
+      position: sticky;
+      top: 16px;
+    }
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+    .label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    select, input[type="number"] {
+      width: 100%;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid #2d3442;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font: inherit;
+    }
+    input[type="range"] { width: 100%; }
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid #2f3746;
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.primary { border-color: #2b7faa; color: #d8f5ff; }
+    button.warn { border-color: #9b7a29; color: #ffe9b3; }
+    button.danger { border-color: #924040; color: #ffd5d5; }
+    .small {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .kv {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 8px;
+      font-size: 14px;
+      line-height: 1.45;
+      margin-bottom: 6px;
+    }
+    .kv .k { color: var(--muted); }
+    .topology {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .topology .cell {
+      background: var(--panel-2);
+      border: 1px solid #2b3140;
+      border-radius: 10px;
+      padding: 10px;
+      min-height: 74px;
+    }
+    .topology .cell.active {
+      outline: 2px solid #2f8ec0;
+    }
+    .cell-title {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 8px;
+    }
+    .lane {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-height: 30px;
+    }
+    .thread {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #2f8ec0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: #081017;
+      font-weight: 700;
+    }
+    .consumer { background: #86d88f; }
+    .buffer-box {
+      border: 1px solid #495261;
+      border-radius: 8px;
+      padding: 4px 8px;
+      color: #dce7f5;
+      font-size: 12px;
+    }
+    .viz {
+      min-height: 540px;
+      display: grid;
+      gap: 12px;
+    }
+    svg {
+      width: 100%;
+      height: auto;
+      background: #12151c;
+      border: 1px solid #232936;
+      border-radius: 12px;
+      display: block;
+    }
+    .legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .dot {
+      width: 11px; height: 11px; border-radius: 50%; display: inline-block; margin-right: 6px;
+      vertical-align: -1px;
+    }
+    .status {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #12151c;
+      border: 1px solid #262c39;
+      color: #d9e2ef;
+      font-size: 14px;
+      min-height: 44px;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      color: #dce5f5;
+      background: #12151c;
+      border: 1px solid #242a36;
+      border-radius: 10px;
+      padding: 12px;
+      overflow-x: auto;
+      line-height: 1.5;
+    }
+    .note { color: var(--muted); }
+    @media (max-width: 960px) {
+      .grid { grid-template-columns: 1fr; }
+      .controls { position: static; }
+      .topology { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Producer–Consumer Buffer Structures</h1>
+    <p class="sub">
+      This version focuses on the actual structure in the middle. A producer–consumer pattern is about threads and handoff. The buffer itself can be a <b>ring</b>, <b>linked queue</b>, <b>heap / priority queue</b>, <b>sorted structure</b>, or a <b>single atomic slot</b>.
+    </p>
+
+    <div class="grid">
+      <div class="controls">
+        <div class="panel">
+          <div class="field">
+            <div class="label">Buffer structure</div>
+            <select id="structure">
+              <option value="ring">Ring buffer (circular array)</option>
+              <option value="queue">Linear queue / linked list</option>
+              <option value="heap">Priority queue (binary heap)</option>
+              <option value="sorted">Sorted structure (ordered access)</option>
+              <option value="slot">Single atomic slot</option>
+            </select>
+          </div>
+          <div class="field" style="margin-top: 12px;">
+            <div class="label">Topology label</div>
+            <select id="topology">
+              <option value="SPSC">SPSC</option>
+              <option value="MPSC">MPSC</option>
+              <option value="SPMC">SPMC</option>
+              <option value="MPMC">MPMC</option>
+            </select>
+          </div>
+          <div class="field" style="margin-top: 12px;">
+            <div class="label">Size n</div>
+            <input id="nRange" type="range" min="1" max="16" value="8" />
+            <input id="nNumber" type="number" min="1" max="16" value="8" />
+            <div class="small">For the atomic slot, logical capacity is always 1. For the others, <span class="mono" style="padding:2px 6px; display:inline;">n</span> changes the structure size.</div>
+          </div>
+          <div class="row" style="margin-top: 12px;">
+            <button class="primary" id="produceBtn">Produce</button>
+            <button class="warn" id="consumeBtn">Consume</button>
+            <button id="burstBtn">Burst +3</button>
+            <button class="danger" id="resetBtn">Reset</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="kv"><div class="k">Purpose</div><div id="purpose"></div></div>
+          <div class="kv"><div class="k">Consumer sees</div><div id="consumerSees"></div></div>
+          <div class="kv"><div class="k">Why use it</div><div id="whyUse"></div></div>
+          <div class="kv"><div class="k">Tradeoff</div><div id="tradeoff"></div></div>
+          <div class="kv"><div class="k">Typical topology</div><div id="typical"></div></div>
+        </div>
+
+        <div class="panel">
+          <div class="label">Thread topology sketch</div>
+          <div class="topology" id="topologyGrid"></div>
+        </div>
+      </div>
+
+      <div class="viz panel">
+        <div class="status" id="status"></div>
+        <div class="legend">
+          <span><span class="dot" style="background:#2f8ec0"></span>occupied / live item</span>
+          <span><span class="dot" style="background:#86d88f"></span>head / consumer side</span>
+          <span><span class="dot" style="background:#ffcf66"></span>tail / producer side</span>
+          <span><span class="dot" style="background:#3b4252"></span>empty / unused slot</span>
+        </div>
+        <svg id="svg" viewBox="0 0 860 560" aria-label="buffer structure visualisation"></svg>
+        <div class="mono" id="notes"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const structureInfo = {
+      ring: {
+        purpose: 'Fixed-size FIFO buffer.',
+        consumerSees: 'Oldest unread item at head.',
+        whyUse: 'No allocation, contiguous memory, cache-friendly.',
+        tradeoff: 'Bounded; full vs empty needs count or careful index rules.',
+        typical: 'Best for SPSC; adapted for MPSC / MPMC with more coordination.',
+        notes: 'This is a real ring: slots are arranged on a circle. Head reads, tail writes, both wrap around modulo n.'
+      },
+      queue: {
+        purpose: 'FIFO queue with linked nodes.',
+        consumerSees: 'Oldest enqueued node first.',
+        whyUse: 'Simple semantics; easy dynamic growth.',
+        tradeoff: 'Pointer chasing and heap allocation are bad for latency.',
+        typical: 'Common MPSC logger/event-bus style shape; not ideal for HFT hot path.',
+        notes: 'This is drawn as a linked chain, not an array. Each node points to the next node.'
+      },
+      heap: {
+        purpose: 'Priority queue.',
+        consumerSees: 'Highest-priority item first, not oldest.',
+        whyUse: 'Useful when urgency matters more than arrival order.',
+        tradeoff: 'Not FIFO; internal shape is a heap, not a sorted array.',
+        typical: 'Used when consumer needs best task / highest priority next.',
+        notes: 'This is shown as a binary heap tree. Parent dominates children. Consumer pops the root.'
+      },
+      sorted: {
+        purpose: 'Ordered access by key.',
+        consumerSees: 'Smallest / largest key depending on rule.',
+        whyUse: 'You want ordering, range queries, best bid/ask style access.',
+        tradeoff: 'More pointer-heavy / branch-heavy than a ring.',
+        typical: 'Think tree / ordered map / order book side.',
+        notes: 'This is shown as an ordered structure, rendered as a balanced BST from sorted keys so the ordering is visible.'
+      },
+      slot: {
+        purpose: 'Latest value only.',
+        consumerSees: 'The current slot contents, which may overwrite older values.',
+        whyUse: 'You only care about the freshest state, not every event.',
+        tradeoff: 'Drops history by design.',
+        typical: 'Atomic latest-price / latest-state publication.',
+        notes: 'This is one atomic cell. Producing writes or overwrites. Consuming reads and optionally clears.'
+      }
+    };
+
+    const structureEl = document.getElementById('structure');
+    const topologyEl = document.getElementById('topology');
+    const nRange = document.getElementById('nRange');
+    const nNumber = document.getElementById('nNumber');
+    const statusEl = document.getElementById('status');
+    const svg = document.getElementById('svg');
+    const notesEl = document.getElementById('notes');
+    const topologyGrid = document.getElementById('topologyGrid');
+
+    let counter = 1;
+    let state = {};
+
+    function resetState() {
+      const n = getN();
+      state = {
+        ring: { capacity: n, arr: Array(n).fill(null), head: 0, tail: 0, count: 0 },
+        queue: { capacity: n, arr: [] },
+        heap: { capacity: n, arr: [] },
+        sorted: { capacity: n, arr: [] },
+        slot: { value: null }
+      };
+      setStatus('Reset.');
+      renderAll();
+    }
+
+    function getN() {
+      let n = Number(nRange.value);
+      if (!Number.isFinite(n)) n = 8;
+      return Math.max(1, Math.min(16, n));
+    }
+
+    function syncN(from) {
+      const v = Math.max(1, Math.min(16, Number(from.value) || 8));
+      nRange.value = v;
+      nNumber.value = v;
+      resetState();
+    }
+
+    function setStatus(msg) {
+      statusEl.textContent = msg;
+    }
+
+    function makeItem() {
+      return { id: counter++, p: Math.floor(Math.random() * 90) + 10 };
+    }
+
+    function produceOne() {
+      const s = structureEl.value;
+      const item = makeItem();
+      if (s === 'ring') {
+        const b = state.ring;
+        if (b.count >= b.capacity) return setStatus('Ring full: producer cannot advance tail.'), false;
+        b.arr[b.tail] = item;
+        b.tail = (b.tail + 1) % b.capacity;
+        b.count++;
+        setStatus(`Produced item #${item.id} into ring.`);
+        return true;
+      }
+      if (s === 'queue') {
+        const b = state.queue;
+        if (b.arr.length >= b.capacity) return setStatus('Queue display cap reached for this demo.'), false;
+        b.arr.push(item);
+        setStatus(`Enqueued node #${item.id}.`);
+        return true;
+      }
+      if (s === 'heap') {
+        const b = state.heap;
+        if (b.arr.length >= b.capacity) return setStatus('Heap display cap reached.'), false;
+        heapPush(b.arr, item);
+        setStatus(`Inserted item #${item.id} with priority ${item.p}.`);
+        return true;
+      }
+      if (s === 'sorted') {
+        const b = state.sorted;
+        if (b.arr.length >= b.capacity) return setStatus('Sorted structure display cap reached.'), false;
+        b.arr.push(item);
+        b.arr.sort((a, b) => a.p - b.p);
+        setStatus(`Inserted key ${item.p} as item #${item.id}.`);
+        return true;
+      }
+      if (s === 'slot') {
+        const old = state.slot.value;
+        state.slot.value = item;
+        setStatus(old ? `Overwrote slot: #${old.id} replaced by #${item.id}.` : `Wrote item #${item.id} into atomic slot.`);
+        return true;
+      }
+    }
+
+    function consumeOne() {
+      const s = structureEl.value;
+      if (s === 'ring') {
+        const b = state.ring;
+        if (!b.count) return setStatus('Ring empty: consumer has nothing to read.'), false;
+        const item = b.arr[b.head];
+        b.arr[b.head] = null;
+        b.head = (b.head + 1) % b.capacity;
+        b.count--;
+        setStatus(`Consumed oldest ring item #${item.id}.`);
+        return true;
+      }
+      if (s === 'queue') {
+        const b = state.queue;
+        if (!b.arr.length) return setStatus('Queue empty.'), false;
+        const item = b.arr.shift();
+        setStatus(`Dequeued oldest node #${item.id}.`);
+        return true;
+      }
+      if (s === 'heap') {
+        const b = state.heap;
+        if (!b.arr.length) return setStatus('Heap empty.'), false;
+        const item = heapPop(b.arr);
+        setStatus(`Popped highest-priority item #${item.id} (p=${item.p}).`);
+        return true;
+      }
+      if (s === 'sorted') {
+        const b = state.sorted;
+        if (!b.arr.length) return setStatus('Sorted structure empty.'), false;
+        const item = b.arr.shift();
+        setStatus(`Consumed lowest-key item #${item.id} (key=${item.p}).`);
+        return true;
+      }
+      if (s === 'slot') {
+        if (!state.slot.value) return setStatus('Atomic slot empty.'), false;
+        const item = state.slot.value;
+        state.slot.value = null;
+        setStatus(`Read and cleared slot item #${item.id}.`);
+        return true;
+      }
+    }
+
+    function heapPush(arr, item) {
+      arr.push(item);
+      let i = arr.length - 1;
+      while (i > 0) {
+        const p = Math.floor((i - 1) / 2);
+        if (arr[p].p >= arr[i].p) break;
+        [arr[p], arr[i]] = [arr[i], arr[p]];
+        i = p;
+      }
+    }
+
+    function heapPop(arr) {
+      const top = arr[0];
+      const last = arr.pop();
+      if (arr.length) {
+        arr[0] = last;
+        let i = 0;
+        while (true) {
+          let best = i;
+          const l = i * 2 + 1;
+          const r = i * 2 + 2;
+          if (l < arr.length && arr[l].p > arr[best].p) best = l;
+          if (r < arr.length && arr[r].p > arr[best].p) best = r;
+          if (best === i) break;
+          [arr[i], arr[best]] = [arr[best], arr[i]];
+          i = best;
+        }
+      }
+      return top;
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;');
+    }
+
+    function renderAll() {
+      renderInfo();
+      renderTopology();
+      renderStructure();
+    }
+
+    function renderInfo() {
+      const info = structureInfo[structureEl.value];
+      document.getElementById('purpose').textContent = info.purpose;
+      document.getElementById('consumerSees').textContent = info.consumerSees;
+      document.getElementById('whyUse').textContent = info.whyUse;
+      document.getElementById('tradeoff').textContent = info.tradeoff;
+      document.getElementById('typical').textContent = info.typical;
+      notesEl.textContent = info.notes;
+    }
+
+    function renderTopology() {
+      const selected = topologyEl.value;
+      const cards = [
+        { name: 'SPSC', prod: 1, cons: 1, note: 'single producer, single consumer' },
+        { name: 'MPSC', prod: 3, cons: 1, note: 'many producers race on tail' },
+        { name: 'SPMC', prod: 1, cons: 3, note: 'many consumers race on head' },
+        { name: 'MPMC', prod: 3, cons: 3, note: 'contention on both ends' },
+      ];
+      topologyGrid.innerHTML = cards.map(c => `
+        <div class="cell ${c.name === selected ? 'active' : ''}">
+          <div class="cell-title">${c.name}</div>
+          <div class="lane">${Array.from({length:c.prod}, (_,i)=>`<span class="thread">P</span>`).join('')} <span>→</span> <span class="buffer-box">buffer</span></div>
+          <div class="lane"><span class="buffer-box">buffer</span> <span>→</span> ${Array.from({length:c.cons}, (_,i)=>`<span class="thread consumer">C</span>`).join('')}</div>
+          <div class="small">${c.note}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderStructure() {
+      const s = structureEl.value;
+      if (s === 'ring') renderRing();
+      else if (s === 'queue') renderQueue();
+      else if (s === 'heap') renderHeap();
+      else if (s === 'sorted') renderSorted();
+      else renderSlot();
+    }
+
+    function renderRing() {
+      const b = state.ring;
+      const cx = 430, cy = 260, R = 165;
+      const slotR = Math.max(20, Math.min(30, 220 / b.capacity));
+      let out = '';
+      out += `<text x="430" y="38" text-anchor="middle" fill="#eceff4" font-size="24" font-weight="700">Ring buffer</text>`;
+      out += `<text x="430" y="64" text-anchor="middle" fill="#9aa3b2" font-size="14">actual circular layout · head reads · tail writes · modulo n wrap-around</text>`;
+      out += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#2b3140" stroke-width="2" stroke-dasharray="6 7" />`;
+      for (let i = 0; i < b.capacity; i++) {
+        const angle = -Math.PI / 2 + (2 * Math.PI * i) / b.capacity;
+        const x = cx + Math.cos(angle) * R;
+        const y = cy + Math.sin(angle) * R;
+        const item = b.arr[i];
+        const fill = item ? '#2f8ec0' : '#3b4252';
+        out += `<circle cx="${x}" cy="${y}" r="${slotR}" fill="${fill}" stroke="#cdd6e3" stroke-opacity="0.16" />`;
+        out += `<text x="${x}" y="${y-2}" text-anchor="middle" fill="#0a0f17" font-size="13" font-weight="700">${item ? item.id : i}</text>`;
+        out += `<text x="${x}" y="${y+13}" text-anchor="middle" fill="#0a0f17" font-size="10">${item ? 'live' : 'slot'}</text>`;
+        const ix = cx + Math.cos(angle) * (R + 38);
+        const iy = cy + Math.sin(angle) * (R + 38);
+        out += `<text x="${ix}" y="${iy}" text-anchor="middle" fill="#8f98a8" font-size="12">i=${i}</text>`;
+      }
+      out += pointerToRing(b.head, b.capacity, cx, cy, R, slotR + 18, '#86d88f', 'HEAD');
+      out += pointerToRing(b.tail, b.capacity, cx, cy, R, slotR + 48, '#ffcf66', 'TAIL');
+      out += `<text x="140" y="500" fill="#9aa3b2" font-size="15">count = ${b.count} / ${b.capacity}</text>`;
+      out += `<text x="310" y="500" fill="#9aa3b2" font-size="15">next read = head</text>`;
+      out += `<text x="510" y="500" fill="#9aa3b2" font-size="15">next write = tail</text>`;
+      svg.innerHTML = out;
+    }
+
+    function pointerToRing(idx, cap, cx, cy, R, extra, color, label) {
+      const angle = -Math.PI / 2 + (2 * Math.PI * idx) / cap;
+      const x1 = cx + Math.cos(angle) * (R + extra - 14);
+      const y1 = cy + Math.sin(angle) * (R + extra - 14);
+      const x2 = cx + Math.cos(angle) * (R + 28);
+      const y2 = cy + Math.sin(angle) * (R + 28);
+      const lx = cx + Math.cos(angle) * (R + extra + 12);
+      const ly = cy + Math.sin(angle) * (R + extra + 12);
+      return `
+        <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="4" />
+        <circle cx="${x1}" cy="${y1}" r="7" fill="${color}" />
+        <text x="${lx}" y="${ly}" text-anchor="middle" fill="${color}" font-size="13" font-weight="700">${label}</text>
+      `;
+    }
+
+    function renderQueue() {
+      const b = state.queue;
+      const total = b.capacity;
+      const startX = 80;
+      const y = 245;
+      const step = Math.min(90, Math.max(55, 700 / Math.max(1, total)));
+      let out = '';
+      out += `<text x="430" y="38" text-anchor="middle" fill="#eceff4" font-size="24" font-weight="700">Linear queue / linked list</text>`;
+      out += `<text x="430" y="64" text-anchor="middle" fill="#9aa3b2" font-size="14">FIFO chain of nodes · consumer pops front · producer appends back</text>`;
+      out += `<text x="82" y="145" fill="#86d88f" font-size="14" font-weight="700">HEAD / front</text>`;
+      out += `<text x="690" y="145" fill="#ffcf66" font-size="14" font-weight="700">TAIL / back</text>`;
+      out += `<line x1="75" y1="170" x2="780" y2="170" stroke="#29303d" stroke-width="2" stroke-dasharray="4 6" />`;
+      for (let i = 0; i < total; i++) {
+        const x = startX + i * step;
+        const item = b.arr[i] || null;
+        out += `<rect x="${x}" y="${y}" width="58" height="40" rx="8" fill="${item ? '#2f8ec0' : '#3b4252'}" stroke="#dce5f5" stroke-opacity="0.14" />`;
+        out += `<text x="${x + 29}" y="${y + 24}" text-anchor="middle" fill="#0a0f17" font-size="13" font-weight="700">${item ? item.id : '∅'}</text>`;
+        if (i < total - 1) {
+          out += `<line x1="${x + 58}" y1="${y + 20}" x2="${x + step}" y2="${y + 20}" stroke="#9aa3b2" stroke-width="2" />`;
+          out += `<polygon points="${x + step - 8},${y + 15} ${x + step},${y + 20} ${x + step - 8},${y + 25}" fill="#9aa3b2" />`;
+        }
+      }
+      if (b.arr.length) {
+        out += `<text x="${startX + 29}" y="${y + 78}" text-anchor="middle" fill="#86d88f" font-size="13">next out</text>`;
+        out += `<text x="${startX + (b.arr.length - 1) * step + 29}" y="${y + 78}" text-anchor="middle" fill="#ffcf66" font-size="13">newest node</text>`;
+      }
+      out += `<text x="430" y="500" text-anchor="middle" fill="#9aa3b2" font-size="15">queue length = ${b.arr.length} / ${b.capacity}</text>`;
+      svg.innerHTML = out;
+    }
+
+    function renderHeap() {
+      const arr = state.heap.arr;
+      let out = '';
+      out += `<text x="430" y="38" text-anchor="middle" fill="#eceff4" font-size="24" font-weight="700">Priority queue / binary heap</text>`;
+      out += `<text x="430" y="64" text-anchor="middle" fill="#9aa3b2" font-size="14">consumer does not take oldest item · it takes the root with highest priority</text>`;
+      const positions = {};
+      const maxNodes = Math.min(arr.length, 15);
+      for (let i = 0; i < maxNodes; i++) {
+        const level = Math.floor(Math.log2(i + 1));
+        const first = 2 ** level - 1;
+        const indexInLevel = i - first;
+        const count = 2 ** level;
+        const y = 120 + level * 95;
+        const x = 430 + (indexInLevel - (count - 1) / 2) * (420 / count);
+        positions[i] = { x, y };
+      }
+      for (let i = 1; i < maxNodes; i++) {
+        const p = Math.floor((i - 1) / 2);
+        out += `<line x1="${positions[p].x}" y1="${positions[p].y}" x2="${positions[i].x}" y2="${positions[i].y}" stroke="#586273" stroke-width="2" />`;
+      }
+      for (let i = 0; i < maxNodes; i++) {
+        const { x, y } = positions[i];
+        const item = arr[i];
+        const fill = i === 0 ? '#86d88f' : '#2f8ec0';
+        out += `<circle cx="${x}" cy="${y}" r="28" fill="${fill}" stroke="#dce5f5" stroke-opacity="0.16" />`;
+        out += `<text x="${x}" y="${y - 4}" text-anchor="middle" fill="#0a0f17" font-size="13" font-weight="700">#${item.id}</text>`;
+        out += `<text x="${x}" y="${y + 13}" text-anchor="middle" fill="#0a0f17" font-size="12">p=${item.p}</text>`;
+      }
+      out += `<text x="430" y="500" text-anchor="middle" fill="#9aa3b2" font-size="15">root is next consumed · heap size = ${arr.length} / ${state.heap.capacity}</text>`;
+      out += `<text x="430" y="526" text-anchor="middle" fill="#9aa3b2" font-size="13">displaying up to first 15 heap nodes</text>`;
+      svg.innerHTML = out;
+    }
+
+    function renderSorted() {
+      const arr = state.sorted.arr.slice();
+      let out = '';
+      out += `<text x="430" y="38" text-anchor="middle" fill="#eceff4" font-size="24" font-weight="700">Sorted structure / ordered access</text>`;
+      out += `<text x="430" y="64" text-anchor="middle" fill="#9aa3b2" font-size="14">items are kept in key order · useful when consumer wants ordered access, not insertion order</text>`;
+      const nodes = buildBalanced(arr, 0, arr.length - 1, 0, 430, 130, 210);
+      for (const node of nodes) {
+        if (node.parent !== null) {
+          const p = nodes.find(n => n.index === node.parent);
+          out += `<line x1="${p.x}" y1="${p.y}" x2="${node.x}" y2="${node.y}" stroke="#586273" stroke-width="2" />`;
+        }
+      }
+      for (const node of nodes) {
+        out += `<circle cx="${node.x}" cy="${node.y}" r="26" fill="#2f8ec0" stroke="#dce5f5" stroke-opacity="0.16" />`;
+        out += `<text x="${node.x}" y="${node.y - 4}" text-anchor="middle" fill="#0a0f17" font-size="12" font-weight="700">#${node.item.id}</text>`;
+        out += `<text x="${node.x}" y="${node.y + 12}" text-anchor="middle" fill="#0a0f17" font-size="12">k=${node.item.p}</text>`;
+      }
+      out += `<text x="80" y="470" fill="#86d88f" font-size="14" font-weight="700">next out = leftmost / smallest key</text>`;
+      out += `<text x="80" y="500" fill="#9aa3b2" font-size="14">in-order keys: ${escapeHtml(arr.map(x => x.p).join(', ') || 'empty')}</text>`;
+      out += `<text x="80" y="530" fill="#9aa3b2" font-size="13">This is not FIFO. Order is by key.</text>`;
+      svg.innerHTML = out;
+    }
+
+    function buildBalanced(arr, lo, hi, depth, x, y, spread, parent = null, nodes = [], nextIndex = {v:0}) {
+      if (lo > hi) return nodes;
+      const mid = Math.floor((lo + hi) / 2);
+      const idx = nextIndex.v++;
+      nodes.push({ index: idx, parent, x, y, item: arr[mid] });
+      if (lo <= mid - 1) buildBalanced(arr, lo, mid - 1, depth + 1, x - spread, y + 100, Math.max(55, spread * 0.58), idx, nodes, nextIndex);
+      if (mid + 1 <= hi) buildBalanced(arr, mid + 1, hi, depth + 1, x + spread, y + 100, Math.max(55, spread * 0.58), idx, nodes, nextIndex);
+      return nodes;
+    }
+
+    function renderSlot() {
+      const item = state.slot.value;
+      let out = '';
+      out += `<text x="430" y="38" text-anchor="middle" fill="#eceff4" font-size="24" font-weight="700">Single atomic slot</text>`;
+      out += `<text x="430" y="64" text-anchor="middle" fill="#9aa3b2" font-size="14">one cell only · newest write wins · old history can be overwritten</text>`;
+      out += `<rect x="300" y="180" width="260" height="160" rx="16" fill="#161b23" stroke="#2d3442" />`;
+      out += `<text x="430" y="214" text-anchor="middle" fill="#9aa3b2" font-size="15">atomic&lt;T&gt; slot</text>`;
+      out += `<rect x="345" y="235" width="170" height="70" rx="12" fill="${item ? '#2f8ec0' : '#3b4252'}" />`;
+      out += `<text x="430" y="278" text-anchor="middle" fill="#0a0f17" font-size="20" font-weight="700">${item ? '#' + item.id + '  p=' + item.p : 'empty'}</text>`;
+      out += `<text x="430" y="390" text-anchor="middle" fill="#86d88f" font-size="15">consumer reads current slot</text>`;
+      out += `<text x="430" y="420" text-anchor="middle" fill="#ffcf66" font-size="15">producer can overwrite with fresher value</text>`;
+      svg.innerHTML = out;
+    }
+
+    document.getElementById('produceBtn').addEventListener('click', () => { produceOne(); renderAll(); });
+    document.getElementById('consumeBtn').addEventListener('click', () => { consumeOne(); renderAll(); });
+    document.getElementById('burstBtn').addEventListener('click', () => {
+      let moved = 0;
+      for (let i = 0; i < 3; i++) if (produceOne()) moved++;
+      if (moved) setStatus(`Burst produced ${moved} item${moved === 1 ? '' : 's'}.`);
+      renderAll();
+    });
+    document.getElementById('resetBtn').addEventListener('click', resetState);
+    structureEl.addEventListener('change', renderAll);
+    topologyEl.addEventListener('change', renderTopology);
+    nRange.addEventListener('input', () => syncN(nRange));
+    nNumber.addEventListener('input', () => syncN(nNumber));
+
+    resetState();
+  </script>
+</body>
+</html>

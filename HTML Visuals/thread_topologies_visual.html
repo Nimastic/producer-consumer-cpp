@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SPSC / MPSC / SPMC / MPMC Visual Topologies</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --panel2: #1c2029;
+      --line: #3b4252;
+      --text: #ecf0f7;
+      --muted: #9ca7b7;
+      --prod: #71c7ff;
+      --cons: #8ee69a;
+      --buffer: #b8a2ff;
+      --hot: #ffcc66;
+      --hot2: #ff8b8b;
+      --ok: #77e0c3;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    .wrap {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 22px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 34px;
+    }
+    .sub {
+      margin: 0 0 18px;
+      color: var(--muted);
+      line-height: 1.5;
+      max-width: 95ch;
+    }
+    .toolbar, .legend, .notes {
+      background: var(--panel);
+      border: 1px solid #252b38;
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .toolbar {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .field {
+      display: grid;
+      gap: 4px;
+      min-width: 220px;
+    }
+    .field label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+    select, input[type="range"] {
+      width: 100%;
+    }
+    select {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid #31394a;
+      font: inherit;
+    }
+    button {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #2e3646;
+      background: var(--panel2);
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(320px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid #252b38;
+      border-radius: 16px;
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+    .titleRow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .titleRow h2 {
+      margin: 0;
+      font-size: 22px;
+    }
+    .badge {
+      font-size: 12px;
+      padding: 5px 8px;
+      border-radius: 999px;
+      border: 1px solid #364056;
+      color: #d9e5f5;
+      background: #11151d;
+    }
+    .meta {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0,1fr));
+      gap: 8px 12px;
+      font-size: 14px;
+    }
+    .metaItem {
+      background: #11151d;
+      border: 1px solid #252d3a;
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .metaItem .k {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      margin-bottom: 4px;
+    }
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 14px;
+      background: #10141b;
+      border: 1px solid #242c39;
+    }
+    .caption {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .swatch {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .notes {
+      line-height: 1.55;
+      color: var(--muted);
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #dfe7f5;
+      background: #11151d;
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1px solid #252d3a;
+    }
+    @media (max-width: 900px) {
+      .cards { grid-template-columns: 1fr; }
+      .meta { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>SPSC / MPSC / SPMC / MPMC</h1>
+    <p class="sub">
+      This page shows the <b>thread topology</b>, not the buffer shape. The middle object can be rendered as a neutral buffer, ring buffer, linked queue, or atomic slot — but the pattern itself is defined by <b>how many producers</b> and <b>how many consumers</b> touch it.
+    </p>
+
+    <div class="toolbar">
+      <div class="field">
+        <label for="bufferShape">Middle buffer drawing</label>
+        <select id="bufferShape">
+          <option value="neutral">Neutral shared buffer</option>
+          <option value="ring">Ring buffer</option>
+          <option value="queue">Linked queue</option>
+          <option value="slot">Atomic slot</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="animSpeed">Animation speed</label>
+        <input id="animSpeed" type="range" min="0.5" max="2.5" step="0.1" value="1.2" />
+      </div>
+      <button id="stepBtn">Send one item</button>
+      <button id="autoBtn">Auto animate</button>
+      <button id="resetBtn">Reset</button>
+    </div>
+
+    <div class="legend">
+      <span class="swatch"><span class="dot" style="background: var(--prod)"></span>producer thread</span>
+      <span class="swatch"><span class="dot" style="background: var(--cons)"></span>consumer thread</span>
+      <span class="swatch"><span class="dot" style="background: var(--buffer)"></span>buffer in the middle</span>
+      <span class="swatch"><span class="dot" style="background: var(--hot)"></span>shared / contended side</span>
+      <span class="swatch"><span class="dot" style="background: var(--hot2)"></span>heaviest contention</span>
+      <span class="swatch"><span class="dot" style="background: var(--ok)"></span>single-owner side</span>
+    </div>
+
+    <div class="cards" id="cards"></div>
+
+    <div class="notes">
+      <div><b>How to read this:</b> left side = producers, right side = consumers. Orange / red highlights show where multiple threads fight over the same logical boundary such as <code>tail</code> or <code>head</code>.</div>
+      <div style="margin-top:8px;"><b>Key mental split:</b> <code>SPSC / MPSC / SPMC / MPMC</code> tells you the ownership pattern. <code>ring / queue / heap / tree / slot</code> tells you what structure sits in the middle.</div>
+    </div>
+  </div>
+
+  <script>
+    const patterns = [
+      {
+        key: 'SPSC',
+        producers: 1,
+        consumers: 1,
+        complexity: '★☆☆☆',
+        contention: 'No shared end; one owner per index',
+        mechanism: 'Acquire/release only',
+        use: 'Pipeline hop, feed handler → decoder',
+        latency: '~10–30 ns',
+        caption: 'Fastest design. Producer owns tail. Consumer owns head. No CAS needed anywhere in the hot path.'
+      },
+      {
+        key: 'MPSC',
+        producers: 3,
+        consumers: 1,
+        complexity: '★★★☆',
+        contention: 'Producers contend on tail',
+        mechanism: 'CAS loop or atomic swap on write side',
+        use: 'Logger, event intake, fan-in',
+        latency: '~50–150 ns',
+        caption: 'Many producers race to claim the next write slot. Consumer still drains sequentially with single ownership on the read side.'
+      },
+      {
+        key: 'SPMC',
+        producers: 1,
+        consumers: 3,
+        complexity: '★★★☆',
+        contention: 'Consumers contend on head',
+        mechanism: 'CAS loop on read side',
+        use: 'Work distribution, fan-out',
+        latency: '~50–150 ns',
+        caption: 'Producer is uncontended, but consumers race to claim the next available item. Less common than SPSC or MPSC in low-latency systems.'
+      },
+      {
+        key: 'MPMC',
+        producers: 3,
+        consumers: 3,
+        complexity: '★★★★',
+        contention: 'Both sides contended',
+        mechanism: 'CAS + per-slot sequence numbers',
+        use: 'General thread pool queue',
+        latency: '~100–300 ns',
+        caption: 'Both ends are shared. This is the hardest case and usually the one architecture tries to avoid in HFT.'
+      }
+    ];
+
+    const cards = document.getElementById('cards');
+    const bufferShapeSel = document.getElementById('bufferShape');
+    const animSpeed = document.getElementById('animSpeed');
+    const stepBtn = document.getElementById('stepBtn');
+    const autoBtn = document.getElementById('autoBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    const state = {
+      auto: false,
+      tick: 0,
+      phase: 0,
+      itemPos: 0
+    };
+
+    function makeCard(pattern, idx) {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="titleRow">
+          <h2>${pattern.key}</h2>
+          <span class="badge">${pattern.complexity}</span>
+        </div>
+        <div class="meta">
+          <div class="metaItem"><div class="k">Mechanism</div><div>${pattern.mechanism}</div></div>
+          <div class="metaItem"><div class="k">Contention</div><div>${pattern.contention}</div></div>
+          <div class="metaItem"><div class="k">Typical latency</div><div>${pattern.latency}</div></div>
+          <div class="metaItem"><div class="k">Typical use</div><div>${pattern.use}</div></div>
+        </div>
+        <svg id="svg-${idx}" viewBox="0 0 620 280" aria-label="${pattern.key} diagram"></svg>
+        <div class="caption">${pattern.caption}</div>
+      `;
+      cards.appendChild(card);
+    }
+
+    patterns.forEach(makeCard);
+
+    function el(name, attrs = {}, children = []) {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+      children.forEach(child => node.appendChild(child));
+      return node;
+    }
+
+    function txt(x, y, text, extra = {}) {
+      const t = el('text', { x, y, fill: extra.fill || '#dce6f5', 'font-size': extra.size || 13, 'font-weight': extra.weight || 500, 'text-anchor': extra.anchor || 'middle' });
+      t.textContent = text;
+      return t;
+    }
+
+    function drawThread(svg, x, y, label, role) {
+      const fill = role === 'producer' ? 'var(--prod)' : 'var(--cons)';
+      svg.appendChild(el('circle', { cx: x, cy: y, r: 18, fill }));
+      svg.appendChild(txt(x, y + 4, label, { fill: '#0a1118', size: 12, weight: 700 }));
+    }
+
+    function drawEdge(svg, x1, y1, x2, y2, color, width = 4, dash = '') {
+      svg.appendChild(el('line', { x1, y1, x2, y2, stroke: color, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-dasharray': dash }));
+    }
+
+    function drawArrow(svg, x1, y1, x2, y2, color, width = 4) {
+      drawEdge(svg, x1, y1, x2, y2, color, width);
+      const ang = Math.atan2(y2 - y1, x2 - x1);
+      const len = 10;
+      const a1 = ang - Math.PI / 7;
+      const a2 = ang + Math.PI / 7;
+      svg.appendChild(el('line', {
+        x1: x2, y1: y2,
+        x2: x2 - len * Math.cos(a1), y2: y2 - len * Math.sin(a1),
+        stroke: color, 'stroke-width': width, 'stroke-linecap': 'round'
+      }));
+      svg.appendChild(el('line', {
+        x1: x2, y1: y2,
+        x2: x2 - len * Math.cos(a2), y2: y2 - len * Math.sin(a2),
+        stroke: color, 'stroke-width': width, 'stroke-linecap': 'round'
+      }));
+    }
+
+    function drawNeutralBuffer(svg) {
+      svg.appendChild(el('rect', { x: 240, y: 95, width: 140, height: 90, rx: 18, fill: 'var(--buffer)', opacity: 0.15, stroke: 'var(--buffer)', 'stroke-width': 2 }));
+      svg.appendChild(txt(310, 124, 'shared', { size: 14, weight: 700 }));
+      svg.appendChild(txt(310, 147, 'buffer', { size: 18, weight: 700 }));
+      svg.appendChild(txt(264, 200, 'head', { size: 12, fill: '#9ca7b7' }));
+      svg.appendChild(txt(356, 200, 'tail', { size: 12, fill: '#9ca7b7' }));
+    }
+
+    function drawRingBuffer(svg) {
+      svg.appendChild(el('circle', { cx: 310, cy: 140, r: 54, fill: 'none', stroke: 'var(--buffer)', 'stroke-width': 18, opacity: 0.65 }));
+      for (let i = 0; i < 8; i++) {
+        const a = -Math.PI / 2 + i * (Math.PI * 2 / 8);
+        const x = 310 + Math.cos(a) * 54;
+        const y = 140 + Math.sin(a) * 54;
+        svg.appendChild(el('circle', { cx: x, cy: y, r: 3.5, fill: '#f0ebff' }));
+      }
+      svg.appendChild(txt(310, 144, 'ring', { size: 18, weight: 800 }));
+      svg.appendChild(txt(273, 205, 'head ↺', { size: 12, fill: '#9ca7b7' }));
+      svg.appendChild(txt(347, 205, 'tail ↻', { size: 12, fill: '#9ca7b7' }));
+    }
+
+    function drawQueueBuffer(svg) {
+      const startX = 244;
+      for (let i = 0; i < 4; i++) {
+        const x = startX + i * 36;
+        svg.appendChild(el('rect', { x, y: 115, width: 26, height: 40, rx: 8, fill: 'var(--buffer)', opacity: 0.22, stroke: 'var(--buffer)' }));
+        if (i < 3) drawArrow(svg, x + 26, 135, x + 36, 135, '#d8cfff', 2.5);
+      }
+      svg.appendChild(txt(310, 96, 'linked queue', { size: 16, weight: 700 }));
+      svg.appendChild(txt(250, 176, 'head', { size: 12, fill: '#9ca7b7' }));
+      svg.appendChild(txt(370, 176, 'tail', { size: 12, fill: '#9ca7b7' }));
+    }
+
+    function drawSlotBuffer(svg) {
+      svg.appendChild(el('rect', { x: 258, y: 102, width: 104, height: 76, rx: 16, fill: 'var(--buffer)', opacity: 0.18, stroke: 'var(--buffer)', 'stroke-width': 2 }));
+      svg.appendChild(txt(310, 132, 'atomic', { size: 15, weight: 700 }));
+      svg.appendChild(txt(310, 154, 'slot', { size: 20, weight: 800 }));
+      svg.appendChild(txt(310, 197, 'latest value only', { size: 12, fill: '#9ca7b7' }));
+    }
+
+    function drawBuffer(svg) {
+      const shape = bufferShapeSel.value;
+      if (shape === 'ring') return drawRingBuffer(svg);
+      if (shape === 'queue') return drawQueueBuffer(svg);
+      if (shape === 'slot') return drawSlotBuffer(svg);
+      return drawNeutralBuffer(svg);
+    }
+
+    function drawSharedHighlight(svg, side, level) {
+      const x = side === 'left' ? 232 : 388;
+      const color = level === 'high' ? 'var(--hot2)' : 'var(--hot)';
+      svg.appendChild(el('rect', { x: x - 20, y: 84, width: 40, height: 112, rx: 16, fill: color, opacity: 0.16, stroke: color, 'stroke-width': 2, 'stroke-dasharray': '8 6' }));
+    }
+
+    function drawMovingItem(svg, pattern) {
+      const t = state.itemPos;
+      let x = 90, y = 140;
+      if (t < 0.5) {
+        x = 110 + (230 - 110) * (t / 0.5);
+        y = 140;
+      } else {
+        x = 380 + (510 - 380) * ((t - 0.5) / 0.5);
+        y = 140;
+      }
+      svg.appendChild(el('circle', { cx: x, cy: y, r: 8, fill: '#ffffff' }));
+      svg.appendChild(el('circle', { cx: x, cy: y, r: 13, fill: 'none', stroke: '#ffffff', opacity: 0.25 }));
+    }
+
+    function renderPattern(pattern, idx) {
+      const svg = document.getElementById(`svg-${idx}`);
+      svg.innerHTML = '';
+
+      svg.appendChild(el('rect', { x: 0, y: 0, width: 620, height: 280, fill: '#10141b' }));
+      drawBuffer(svg);
+
+      const prodYs = pattern.producers === 1 ? [140] : pattern.producers === 3 ? [80, 140, 200] : [60, 112, 168, 220];
+      const consYs = pattern.consumers === 1 ? [140] : pattern.consumers === 3 ? [80, 140, 200] : [60, 112, 168, 220];
+
+      prodYs.forEach((y, i) => {
+        drawThread(svg, 90, y, `P${i+1}`, 'producer');
+        drawArrow(svg, 110, y, 228, y, pattern.producers > 1 ? 'var(--hot)' : 'var(--ok)', 4);
+      });
+
+      consYs.forEach((y, i) => {
+        drawThread(svg, 530, y, `C${i+1}`, 'consumer');
+        drawArrow(svg, 392, y, 512, y, pattern.consumers > 1 ? 'var(--hot)' : 'var(--ok)', 4);
+      });
+
+      if (pattern.producers > 1) drawSharedHighlight(svg, 'left', pattern.key === 'MPMC' ? 'high' : 'mid');
+      if (pattern.consumers > 1) drawSharedHighlight(svg, 'right', pattern.key === 'MPMC' ? 'high' : 'mid');
+
+      if (pattern.key === 'SPSC') {
+        svg.appendChild(txt(185, 52, 'single writer owns tail', { size: 12, fill: '#9ca7b7' }));
+        svg.appendChild(txt(435, 52, 'single reader owns head', { size: 12, fill: '#9ca7b7' }));
+      }
+      if (pattern.key === 'MPSC') {
+        svg.appendChild(txt(185, 52, 'CAS / atomic claim here', { size: 12, fill: '#ffcc66' }));
+        svg.appendChild(txt(435, 52, 'single consumer drains in order', { size: 12, fill: '#9ca7b7' }));
+      }
+      if (pattern.key === 'SPMC') {
+        svg.appendChild(txt(185, 52, 'single producer publishes', { size: 12, fill: '#9ca7b7' }));
+        svg.appendChild(txt(435, 52, 'CAS / claim race here', { size: 12, fill: '#ffcc66' }));
+      }
+      if (pattern.key === 'MPMC') {
+        svg.appendChild(txt(185, 52, 'writers contend on tail', { size: 12, fill: '#ff8b8b' }));
+        svg.appendChild(txt(435, 52, 'readers contend on head', { size: 12, fill: '#ff8b8b' }));
+        svg.appendChild(txt(310, 236, 'needs per-slot sequence / generation logic', { size: 12, fill: '#ffb8b8' }));
+      }
+
+      if (state.phase === 1) drawMovingItem(svg, pattern);
+    }
+
+    function renderAll() {
+      patterns.forEach(renderPattern);
+    }
+
+    let raf = null;
+    let lastTs = null;
+    function loop(ts) {
+      if (!state.auto) return;
+      if (lastTs == null) lastTs = ts;
+      const dt = (ts - lastTs) / 1000;
+      lastTs = ts;
+      state.itemPos += dt * Number(animSpeed.value) * 0.7;
+      state.phase = 1;
+      if (state.itemPos >= 1) state.itemPos = 0;
+      renderAll();
+      raf = requestAnimationFrame(loop);
+    }
+
+    stepBtn.addEventListener('click', () => {
+      state.auto = false;
+      if (raf) cancelAnimationFrame(raf);
+      state.phase = 1;
+      state.itemPos += 0.22;
+      if (state.itemPos > 1) state.itemPos = 0;
+      renderAll();
+    });
+
+    autoBtn.addEventListener('click', () => {
+      state.auto = !state.auto;
+      autoBtn.textContent = state.auto ? 'Stop auto' : 'Auto animate';
+      lastTs = null;
+      if (state.auto) raf = requestAnimationFrame(loop);
+      else if (raf) cancelAnimationFrame(raf);
+    });
+
+    resetBtn.addEventListener('click', () => {
+      state.auto = false;
+      autoBtn.textContent = 'Auto animate';
+      if (raf) cancelAnimationFrame(raf);
+      state.phase = 0;
+      state.itemPos = 0;
+      renderAll();
+    });
+
+    bufferShapeSel.addEventListener('change', renderAll);
+    animSpeed.addEventListener('input', () => {});
+
+    renderAll();
+  </script>
+</body>
+</html>

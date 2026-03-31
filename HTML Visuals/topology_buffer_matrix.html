@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Producer–Consumer Topology × Buffer Structure Matrix</title>
+  <style>
+    :root {
+      --bg: #0d1016;
+      --panel: #151a22;
+      --panel-2: #1a202b;
+      --panel-3: #0f141c;
+      --border: #283142;
+      --text: #eaf0f8;
+      --muted: #9ca7b8;
+      --prod: #71c7ff;
+      --cons: #8ee69a;
+      --ring: #b8a2ff;
+      --warn: #ffcc66;
+      --hot: #ff8b8b;
+      --ok: #77e0c3;
+      --shadow: 0 12px 30px rgba(0,0,0,0.28);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #121826, var(--bg) 36%);
+      color: var(--text);
+    }
+    .wrap {
+      max-width: 1800px;
+      margin: 0 auto;
+      padding: 22px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 34px;
+      letter-spacing: -0.02em;
+    }
+    .sub {
+      margin: 0 0 18px;
+      color: var(--muted);
+      line-height: 1.55;
+      max-width: 110ch;
+    }
+    .controls, .legend, .note {
+      background: rgba(21, 26, 34, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+      backdrop-filter: blur(6px);
+    }
+    .controls {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      align-items: end;
+    }
+    .field {
+      display: grid;
+      gap: 6px;
+      min-width: 180px;
+    }
+    .field label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    input[type="range"], input[type="number"], select {
+      width: 100%;
+    }
+    input[type="number"], select {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #334055;
+      background: var(--panel-2);
+      color: var(--text);
+      font: inherit;
+    }
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .swatch { display: inline-flex; gap: 8px; align-items: center; }
+    .dot {
+      width: 12px; height: 12px; border-radius: 50%; display: inline-block;
+    }
+    .matrixHead {
+      display: grid;
+      grid-template-columns: 170px repeat(5, minmax(250px, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+      align-items: stretch;
+    }
+    .headSpacer {
+      background: transparent;
+      border: 1px dashed transparent;
+    }
+    .structureHead {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+      min-height: 96px;
+    }
+    .structureHead.ring {
+      outline: 2px solid rgba(184, 162, 255, 0.55);
+      background: linear-gradient(180deg, rgba(184, 162, 255, 0.09), rgba(21,26,34,0.96));
+    }
+    .structureHead h3 {
+      margin: 0 0 4px;
+      font-size: 18px;
+    }
+    .structureHead p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 170px repeat(5, minmax(250px, 1fr));
+      gap: 12px;
+      align-items: start;
+    }
+    .rowLabel {
+      position: sticky;
+      left: 0;
+      align-self: stretch;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      min-height: 290px;
+      display: grid;
+      align-content: start;
+      gap: 10px;
+      z-index: 1;
+    }
+    .rowLabel h2 {
+      margin: 0;
+      font-size: 24px;
+    }
+    .pill {
+      display: inline-block;
+      border: 1px solid #3a4a63;
+      border-radius: 999px;
+      padding: 5px 9px;
+      font-size: 12px;
+      color: #d8e4f3;
+      background: #0e141d;
+    }
+    .rowLabel .small {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      min-height: 290px;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      transition: transform 160ms ease, border-color 160ms ease, opacity 160ms ease;
+    }
+    .card.dim {
+      opacity: 0.33;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: #4b5d7a;
+    }
+    .cardHeader {
+      padding: 10px 12px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      gap: 10px;
+    }
+    .cardTitle {
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .badge {
+      font-size: 11px;
+      line-height: 1;
+      padding: 6px 8px;
+      border-radius: 999px;
+      border: 1px solid #344158;
+      color: #dce7f7;
+      background: #101620;
+      white-space: nowrap;
+    }
+    .badge.ring {
+      border-color: rgba(184, 162, 255, 0.75);
+      color: #efeaff;
+    }
+    .meta {
+      padding: 0 12px 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .meta strong { color: #dce7f7; }
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: var(--panel-3);
+      border-top: 1px solid #222a37;
+      border-bottom: 1px solid #222a37;
+    }
+    .footer {
+      padding: 10px 12px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .footer strong { color: #dce7f7; }
+    .note {
+      line-height: 1.55;
+      color: var(--muted);
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: #101620;
+      border: 1px solid #2e3b50;
+      color: #e5edf7;
+      padding: 2px 6px;
+      border-radius: 7px;
+    }
+    @media (max-width: 1400px) {
+      .matrixHead, .grid {
+        grid-template-columns: 150px repeat(5, minmax(220px, 1fr));
+      }
+    }
+    @media (max-width: 1180px) {
+      body { overflow-x: auto; }
+      .matrixHead, .grid {
+        min-width: 1380px;
+      }
+      .rowLabel { position: static; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Topology × Buffer Structure</h1>
+    <p class="sub">
+      Rows show the <b>thread topology</b> (<b>SPSC</b>, <b>MPSC</b>, <b>SPMC</b>, <b>MPMC</b>). Columns show the <b>buffer structure</b> in the middle (<b>ring</b>, <b>queue</b>, <b>heap</b>, <b>sorted structure</b>, <b>atomic slot</b>). That makes the split explicit: <b>who touches it</b> versus <b>what shape it is</b>. The <b>ring buffer</b> column is highlighted because it is the common low-latency workhorse on modern CPUs.
+    </p>
+
+    <div class="controls">
+      <div class="field" style="min-width: 210px;">
+        <label for="nRange">Size n</label>
+        <input id="nRange" type="range" min="1" max="16" value="8" />
+      </div>
+      <div class="field" style="max-width: 110px; min-width: 110px;">
+        <label for="nNumber">n value</label>
+        <input id="nNumber" type="number" min="1" max="16" value="8" />
+      </div>
+      <div class="field" style="min-width: 220px;">
+        <label for="focusTopology">Focus topology</label>
+        <select id="focusTopology">
+          <option value="all">Show all rows</option>
+          <option value="SPSC">SPSC only</option>
+          <option value="MPSC">MPSC only</option>
+          <option value="SPMC">SPMC only</option>
+          <option value="MPMC">MPMC only</option>
+        </select>
+      </div>
+      <div class="field" style="min-width: 220px;">
+        <label for="focusStructure">Focus structure</label>
+        <select id="focusStructure">
+          <option value="all">Show all columns</option>
+          <option value="ring">Ring only</option>
+          <option value="queue">Queue only</option>
+          <option value="heap">Heap only</option>
+          <option value="sorted">Sorted only</option>
+          <option value="slot">Slot only</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="legend">
+      <span class="swatch"><span class="dot" style="background: var(--prod)"></span>producer threads</span>
+      <span class="swatch"><span class="dot" style="background: var(--cons)"></span>consumer threads</span>
+      <span class="swatch"><span class="dot" style="background: var(--warn)"></span>shared / contended side</span>
+      <span class="swatch"><span class="dot" style="background: var(--hot)"></span>both sides contended</span>
+      <span class="swatch"><span class="dot" style="background: var(--ring)"></span>ring buffer structure</span>
+      <span class="swatch"><span class="dot" style="background: var(--ok)"></span>single-owner side</span>
+    </div>
+
+    <div class="matrixHead" id="matrixHead"></div>
+    <div class="grid" id="grid"></div>
+
+    <div class="note">
+      <div><b>Read it like this:</b> the left side is the producer side, the right side is the consumer side. Orange / red overlays show where multiple threads are fighting over the same logical boundary such as <code>tail</code> or <code>head</code>.</div>
+      <div style="margin-top: 8px;"><b>Why the ring gets special treatment:</b> a ring buffer is fixed-size, contiguous, cache-friendly, and allocation-free, which is why it is usually the first buffer you reach for in low-latency pipelines. The topology still matters: you can have an <code>SPSC ring</code>, <code>MPSC ring</code>, <code>SPMC ring</code>, or <code>MPMC ring</code>.</div>
+    </div>
+  </div>
+
+  <script>
+    const patterns = [
+      {
+        key: 'SPSC',
+        producers: 1,
+        consumers: 1,
+        stars: '★☆☆☆',
+        contention: 'No CAS in hot path',
+        note: 'One writer owns tail, one reader owns head.'
+      },
+      {
+        key: 'MPSC',
+        producers: 3,
+        consumers: 1,
+        stars: '★★★☆',
+        contention: 'Producers contend on tail',
+        note: 'Many writers race to claim the next write position.'
+      },
+      {
+        key: 'SPMC',
+        producers: 1,
+        consumers: 3,
+        stars: '★★★☆',
+        contention: 'Consumers contend on head',
+        note: 'One producer publishes, readers race to claim work.'
+      },
+      {
+        key: 'MPMC',
+        producers: 3,
+        consumers: 3,
+        stars: '★★★★',
+        contention: 'Both ends contended',
+        note: 'Hardest case; usually needs CAS and sequence/generation logic.'
+      }
+    ];
+
+    const structures = [
+      {
+        key: 'ring',
+        title: 'Ring buffer',
+        short: 'circular array',
+        why: 'cache-friendly, bounded, no allocation',
+        badge: 'HFT favourite',
+        footer: 'Best mental picture: fixed slots on a circle; head/tail wrap modulo n.'
+      },
+      {
+        key: 'queue',
+        title: 'Linked queue',
+        short: 'FIFO chain',
+        why: 'simple semantics, dynamic growth',
+        badge: 'heap allocates',
+        footer: 'Shows FIFO order clearly, but pointer chasing and allocation hurt latency.'
+      },
+      {
+        key: 'heap',
+        title: 'Priority queue',
+        short: 'binary heap',
+        why: 'highest priority first',
+        badge: 'not FIFO',
+        footer: 'Consumer takes the root / best item, not the oldest item.'
+      },
+      {
+        key: 'sorted',
+        title: 'Sorted structure',
+        short: 'ordered access',
+        why: 'ordered retrieval by key',
+        badge: 'tree / map feel',
+        footer: 'Closer to an order-book style structure than a pure queue.'
+      },
+      {
+        key: 'slot',
+        title: 'Atomic slot',
+        short: 'latest value',
+        why: 'overwrite old state cheaply',
+        badge: 'capacity 1',
+        footer: 'You only care about the newest state, not every historical event.'
+      }
+    ];
+
+    const nRange = document.getElementById('nRange');
+    const nNumber = document.getElementById('nNumber');
+    const focusTopology = document.getElementById('focusTopology');
+    const focusStructure = document.getElementById('focusStructure');
+    const matrixHead = document.getElementById('matrixHead');
+    const grid = document.getElementById('grid');
+
+    function clampN(v) {
+      return Math.max(1, Math.min(16, Number(v) || 8));
+    }
+
+    function syncN(source) {
+      const n = clampN(source.value);
+      nRange.value = n;
+      nNumber.value = n;
+      render();
+    }
+
+    function makeSvgEl(name, attrs = {}) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', name);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      return el;
+    }
+
+    function text(svg, x, y, value, opts = {}) {
+      const t = makeSvgEl('text', {
+        x, y,
+        fill: opts.fill || '#dce7f7',
+        'font-size': opts.size || 12,
+        'font-weight': opts.weight || 600,
+        'text-anchor': opts.anchor || 'middle'
+      });
+      t.textContent = value;
+      svg.appendChild(t);
+      return t;
+    }
+
+    function line(svg, x1, y1, x2, y2, color, width = 3, dash = '') {
+      svg.appendChild(makeSvgEl('line', {
+        x1, y1, x2, y2,
+        stroke: color,
+        'stroke-width': width,
+        'stroke-linecap': 'round',
+        'stroke-dasharray': dash
+      }));
+    }
+
+    function arrow(svg, x1, y1, x2, y2, color, width = 3) {
+      line(svg, x1, y1, x2, y2, color, width);
+      const ang = Math.atan2(y2 - y1, x2 - x1);
+      const len = 9;
+      const a1 = ang - Math.PI / 7;
+      const a2 = ang + Math.PI / 7;
+      line(svg, x2, y2, x2 - len * Math.cos(a1), y2 - len * Math.sin(a1), color, width);
+      line(svg, x2, y2, x2 - len * Math.cos(a2), y2 - len * Math.sin(a2), color, width);
+    }
+
+    function drawThread(svg, x, y, label, role) {
+      const fill = role === 'producer' ? 'var(--prod)' : 'var(--cons)';
+      svg.appendChild(makeSvgEl('circle', { cx: x, cy: y, r: 16, fill }));
+      text(svg, x, y + 4, label, { fill: '#071018', size: 11, weight: 800 });
+    }
+
+    function drawContention(svg, pattern) {
+      if (pattern.producers > 1) {
+        svg.appendChild(makeSvgEl('rect', {
+          x: 122, y: 54, width: 36, height: 122, rx: 14,
+          fill: pattern.key === 'MPMC' ? 'var(--hot)' : 'var(--warn)',
+          opacity: 0.14,
+          stroke: pattern.key === 'MPMC' ? 'var(--hot)' : 'var(--warn)',
+          'stroke-width': 2,
+          'stroke-dasharray': '7 5'
+        }));
+      }
+      if (pattern.consumers > 1) {
+        svg.appendChild(makeSvgEl('rect', {
+          x: 242, y: 54, width: 36, height: 122, rx: 14,
+          fill: pattern.key === 'MPMC' ? 'var(--hot)' : 'var(--warn)',
+          opacity: 0.14,
+          stroke: pattern.key === 'MPMC' ? 'var(--hot)' : 'var(--warn)',
+          'stroke-width': 2,
+          'stroke-dasharray': '7 5'
+        }));
+      }
+    }
+
+    function drawCenterLabel(svg, value) {
+      text(svg, 200, 189, value, { size: 12, fill: '#9ca7b8', weight: 600 });
+    }
+
+    function drawRing(svg, n) {
+      const cx = 200, cy = 112, r = 42;
+      svg.appendChild(makeSvgEl('circle', {
+        cx, cy, r,
+        fill: 'none',
+        stroke: 'var(--ring)',
+        'stroke-width': 14,
+        opacity: 0.7
+      }));
+      const slotCount = Math.max(4, Math.min(n, 12));
+      for (let i = 0; i < slotCount; i++) {
+        const a = -Math.PI / 2 + (Math.PI * 2 * i / slotCount);
+        const x = cx + Math.cos(a) * r;
+        const y = cy + Math.sin(a) * r;
+        svg.appendChild(makeSvgEl('circle', { cx: x, cy: y, r: 3, fill: '#f5f0ff' }));
+      }
+      text(svg, cx, cy + 4, 'ring', { size: 16, weight: 800 });
+      text(svg, 168, 170, 'head ↺', { size: 11, fill: '#8ee69a' });
+      text(svg, 231, 170, 'tail ↻', { size: 11, fill: '#ffcc66' });
+      drawCenterLabel(svg, `n = ${n}`);
+    }
+
+    function drawQueue(svg, n) {
+      const visible = Math.max(3, Math.min(n, 5));
+      const startX = 150;
+      for (let i = 0; i < visible; i++) {
+        const x = startX + i * 24;
+        svg.appendChild(makeSvgEl('rect', {
+          x, y: 94, width: 18, height: 34, rx: 6,
+          fill: i < visible - 1 ? 'rgba(113,199,255,0.28)' : 'rgba(142,230,154,0.28)',
+          stroke: '#cbd7ea', 'stroke-opacity': 0.12
+        }));
+        if (i < visible - 1) arrow(svg, x + 18, 111, x + 24, 111, '#d8deea', 2.2);
+      }
+      text(svg, 200, 80, 'linked queue', { size: 14, weight: 800 });
+      text(svg, 150, 170, 'head', { size: 11, fill: '#8ee69a' });
+      text(svg, 246, 170, 'tail', { size: 11, fill: '#ffcc66' });
+      drawCenterLabel(svg, `showing ${visible} nodes`);
+    }
+
+    function drawHeap(svg, n) {
+      const count = Math.max(1, Math.min(n, 7));
+      const pos = [
+        [200, 72],
+        [170, 112], [230, 112],
+        [150, 152], [185, 152], [215, 152], [250, 152]
+      ];
+      for (let i = 1; i < count; i++) {
+        const p = Math.floor((i - 1) / 2);
+        line(svg, pos[p][0], pos[p][1], pos[i][0], pos[i][1], '#5d6776', 2);
+      }
+      for (let i = 0; i < count; i++) {
+        svg.appendChild(makeSvgEl('circle', {
+          cx: pos[i][0], cy: pos[i][1], r: 12,
+          fill: i === 0 ? 'var(--cons)' : 'rgba(113,199,255,0.9)'
+        }));
+        text(svg, pos[i][0], pos[i][1] + 4, String((i + 1) * 10), { size: 10, fill: '#081018', weight: 800 });
+      }
+      text(svg, 200, 188, 'root pops first', { size: 12, fill: '#9ca7b8' });
+      text(svg, 200, 204, 'priority, not FIFO', { size: 12, fill: '#9ca7b8' });
+    }
+
+    function drawSorted(svg, n) {
+      const count = Math.max(1, Math.min(n, 7));
+      const nodes = [
+        [200, 72],
+        [168, 112], [232, 112],
+        [148, 152], [184, 152], [216, 152], [252, 152]
+      ];
+      for (let i = 1; i < count; i++) {
+        const p = Math.floor((i - 1) / 2);
+        line(svg, nodes[p][0], nodes[p][1], nodes[i][0], nodes[i][1], '#5d6776', 2);
+      }
+      const keys = Array.from({ length: count }, (_, i) => (i + 1) * 5);
+      const drawOrder = [3,1,4,0,5,2,6].slice(0, count);
+      drawOrder.forEach((origIndex, idx) => {
+        if (origIndex >= count) return;
+      });
+      for (let i = 0; i < count; i++) {
+        svg.appendChild(makeSvgEl('circle', {
+          cx: nodes[i][0], cy: nodes[i][1], r: 12,
+          fill: 'rgba(113,199,255,0.92)'
+        }));
+        text(svg, nodes[i][0], nodes[i][1] + 4, String(keys[i]), { size: 10, fill: '#081018', weight: 800 });
+      }
+      text(svg, 200, 188, 'ordered by key', { size: 12, fill: '#9ca7b8' });
+      text(svg, 200, 204, 'range / best-key access', { size: 12, fill: '#9ca7b8' });
+    }
+
+    function drawSlot(svg) {
+      svg.appendChild(makeSvgEl('rect', {
+        x: 164, y: 82, width: 72, height: 56, rx: 14,
+        fill: 'rgba(184, 162, 255, 0.16)',
+        stroke: 'var(--ring)', 'stroke-width': 2
+      }));
+      text(svg, 200, 106, 'atomic', { size: 13, weight: 700 });
+      text(svg, 200, 124, 'slot', { size: 18, weight: 800 });
+      text(svg, 200, 188, 'latest value wins', { size: 12, fill: '#9ca7b8' });
+      text(svg, 200, 204, 'capacity = 1', { size: 12, fill: '#9ca7b8' });
+    }
+
+    function drawStructure(svg, structure, n) {
+      if (structure.key === 'ring') return drawRing(svg, n);
+      if (structure.key === 'queue') return drawQueue(svg, n);
+      if (structure.key === 'heap') return drawHeap(svg, n);
+      if (structure.key === 'sorted') return drawSorted(svg, n);
+      return drawSlot(svg);
+    }
+
+    function buildCard(pattern, structure, n, dim) {
+      const card = document.createElement('div');
+      card.className = 'card' + (dim ? ' dim' : '');
+
+      const header = document.createElement('div');
+      header.className = 'cardHeader';
+      header.innerHTML = `
+        <div>
+          <div class="cardTitle">${pattern.key} × ${structure.title}</div>
+          <div class="meta"><strong>${pattern.contention}</strong></div>
+        </div>
+        <span class="badge ${structure.key === 'ring' ? 'ring' : ''}">${structure.badge}</span>
+      `;
+
+      const svg = makeSvgEl('svg', { viewBox: '0 0 400 230', 'aria-label': `${pattern.key} ${structure.title} diagram` });
+      svg.appendChild(makeSvgEl('rect', { x: 0, y: 0, width: 400, height: 230, fill: '#0f141c' }));
+      drawContention(svg, pattern);
+
+      const prodYs = pattern.producers === 1 ? [112] : [72, 112, 152];
+      const consYs = pattern.consumers === 1 ? [112] : [72, 112, 152];
+
+      prodYs.forEach((y, i) => {
+        drawThread(svg, 56, y, `P${i + 1}`, 'producer');
+        arrow(svg, 72, y, 122, y, pattern.producers > 1 ? 'var(--warn)' : 'var(--ok)', 3.2);
+      });
+
+      consYs.forEach((y, i) => {
+        drawThread(svg, 344, y, `C${i + 1}`, 'consumer');
+        arrow(svg, 278, y, 328, y, pattern.consumers > 1 ? 'var(--warn)' : 'var(--ok)', 3.2);
+      });
+
+      drawStructure(svg, structure, n);
+
+      if (pattern.key === 'SPSC') {
+        text(svg, 98, 28, 'tail owned by P1', { size: 11, fill: '#8ee69a' });
+        text(svg, 302, 28, 'head owned by C1', { size: 11, fill: '#8ee69a' });
+      } else if (pattern.key === 'MPSC') {
+        text(svg, 98, 28, 'CAS / claim race here', { size: 11, fill: '#ffcc66' });
+        text(svg, 302, 28, 'single drain side', { size: 11, fill: '#8ee69a' });
+      } else if (pattern.key === 'SPMC') {
+        text(svg, 98, 28, 'single publish side', { size: 11, fill: '#8ee69a' });
+        text(svg, 302, 28, 'CAS / claim race here', { size: 11, fill: '#ffcc66' });
+      } else {
+        text(svg, 98, 28, 'writers contend', { size: 11, fill: '#ff8b8b' });
+        text(svg, 302, 28, 'readers contend', { size: 11, fill: '#ff8b8b' });
+      }
+
+      const footer = document.createElement('div');
+      footer.className = 'footer';
+      footer.innerHTML = `<strong>${structure.short}</strong> · ${structure.why}<br>${structure.footer}`;
+
+      card.appendChild(header);
+      card.appendChild(svg);
+      card.appendChild(footer);
+      return card;
+    }
+
+    function buildRowLabel(pattern) {
+      const div = document.createElement('div');
+      div.className = 'rowLabel';
+      div.innerHTML = `
+        <h2>${pattern.key}</h2>
+        <span class="pill">${pattern.stars}</span>
+        <div class="small"><b>${pattern.contention}</b></div>
+        <div class="small">${pattern.note}</div>
+      `;
+      return div;
+    }
+
+    function renderHeads() {
+      matrixHead.innerHTML = '';
+      const spacer = document.createElement('div');
+      spacer.className = 'headSpacer';
+      matrixHead.appendChild(spacer);
+      structures.forEach(s => {
+        const head = document.createElement('div');
+        head.className = 'structureHead' + (s.key === 'ring' ? ' ring' : '');
+        head.innerHTML = `<h3>${s.title}</h3><p>${s.why}</p>`;
+        matrixHead.appendChild(head);
+      });
+    }
+
+    function renderGrid() {
+      grid.innerHTML = '';
+      const n = clampN(nRange.value);
+      const topoFocus = focusTopology.value;
+      const structFocus = focusStructure.value;
+
+      patterns.forEach(pattern => {
+        const rowDim = topoFocus !== 'all' && topoFocus !== pattern.key;
+        grid.appendChild(buildRowLabel(pattern));
+        structures.forEach(structure => {
+          const colDim = structFocus !== 'all' && structFocus !== structure.key;
+          grid.appendChild(buildCard(pattern, structure, n, rowDim || colDim));
+        });
+      });
+    }
+
+    function render() {
+      renderHeads();
+      renderGrid();
+    }
+
+    nRange.addEventListener('input', () => syncN(nRange));
+    nNumber.addEventListener('input', () => syncN(nNumber));
+    focusTopology.addEventListener('change', render);
+    focusStructure.addEventListener('change', render);
+
+    render();
+  </script>
+</body>
+</html>

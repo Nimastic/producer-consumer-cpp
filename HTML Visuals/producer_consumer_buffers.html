@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Producer–Consumer Buffer Structures Visualiser</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: rgba(16, 24, 44, 0.86);
+      --panel-2: rgba(24, 34, 59, 0.92);
+      --border: rgba(255,255,255,0.10);
+      --muted: #9eb0cf;
+      --text: #edf3ff;
+      --accent: #7c9cff;
+      --accent-2: #69e2c2;
+      --warn: #f4b74a;
+      --danger: #ff7a7a;
+      --purple: #b993ff;
+      --shadow: 0 20px 50px rgba(0,0,0,0.28);
+      --radius: 20px;
+  
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(124,156,255,0.22), transparent 34%),
+        radial-gradient(circle at top right, rgba(105,226,194,0.16), transparent 28%),
+        linear-gradient(180deg, #08101e 0%, #0c1222 45%, #10172b 100%);
+      min-height: 100vh;
+    }
+
+    .shell {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 28px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    .hero-card {
+      padding: 24px 24px 20px;
+    }
+
+    h1 {
+      font-size: clamp(28px, 4vw, 42px);
+      line-height: 1.05;
+      margin: 0 0 12px;
+      letter-spacing: -0.03em;
+    }
+
+    .sub {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 15px;
+      max-width: 70ch;
+    }
+
+    .badge-row, .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .badge, .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.09);
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .chip { padding: 6px 10px; font-size: 12px; }
+    .dot {
+      width: 9px; height: 9px; border-radius: 50%; display: inline-block;
+      background: currentColor;
+      box-shadow: 0 0 16px currentColor;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 6px;
+    }
+
+    .mini {
+      padding: 16px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .mini .k {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .mini .v {
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+      padding: 18px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .field label {
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    select, input[type="number"], input[type="range"] {
+      width: 100%;
+    }
+
+    select, input[type="number"] {
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 12px;
+      padding: 12px 13px;
+      font: inherit;
+      outline: none;
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .range-readout {
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: auto;
+      align-items: flex-end;
+    }
+
+    button {
+      appearance: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text);
+      background: linear-gradient(180deg, rgba(124,156,255,0.95), rgba(86,114,219,0.95));
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-weight: 650;
+      letter-spacing: 0.01em;
+      box-shadow: 0 10px 25px rgba(77, 109, 226, 0.26);
+      transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+    button.secondary {
+      background: rgba(255,255,255,0.06);
+      box-shadow: none;
+      border: 1px solid rgba(255,255,255,0.10);
+    }
+    button.warn {
+      background: linear-gradient(180deg, rgba(244,183,74,0.95), rgba(205,141,33,0.95));
+      box-shadow: 0 10px 25px rgba(205,141,33,0.20);
+      color: #11161f;
+    }
+    button.danger {
+      background: linear-gradient(180deg, rgba(255,122,122,0.96), rgba(215,85,85,0.96));
+      box-shadow: 0 10px 25px rgba(215,85,85,0.18);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .card {
+      padding: 18px;
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .card-desc {
+      margin: 6px 0 0;
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 14px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stat {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .stat .label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .stat .value {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .canvas-wrap {
+      background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 18px;
+      padding: 14px;
+      min-height: 320px;
+    }
+
+    svg { width: 100%; height: auto; display: block; }
+
+    .buffer-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .slot {
+      min-height: 86px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.10);
+      background: linear-gradient(180deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02));
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .slot::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at top, rgba(255,255,255,0.12), transparent 55%);
+      pointer-events: none;
+    }
+
+    .slot.idx-head { outline: 2px solid rgba(105,226,194,0.95); box-shadow: 0 0 0 3px rgba(105,226,194,0.12); }
+    .slot.idx-tail { outline: 2px solid rgba(255,181,77,0.92); box-shadow: 0 0 0 3px rgba(244,183,74,0.12); }
+    .slot.idx-head.idx-tail { outline-color: #ffcd6f; }
+    .slot.filled { background: linear-gradient(180deg, rgba(124,156,255,0.16), rgba(124,156,255,0.05)); }
+    .slot.prio { background: linear-gradient(180deg, rgba(185,147,255,0.18), rgba(185,147,255,0.05)); }
+    .slot.sorted { background: linear-gradient(180deg, rgba(105,226,194,0.16), rgba(105,226,194,0.05)); }
+    .slot.overwrite { background: linear-gradient(180deg, rgba(255,122,122,0.16), rgba(255,122,122,0.05)); }
+
+    .slot-label {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .slot-sub {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .slot-tag {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      font-size: 10px;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      color: var(--muted);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .buffer-meta {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .callout {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(124,156,255,0.10), rgba(105,226,194,0.06));
+      border: 1px solid rgba(124,156,255,0.20);
+      color: #dfe7ff;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    .decision {
+      margin-top: 18px;
+      padding: 18px;
+    }
+
+    .decision pre {
+      margin: 0;
+      white-space: pre-wrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 13px;
+      line-height: 1.7;
+      color: #dbe5ff;
+    }
+
+    .log {
+      margin-top: 16px;
+      max-height: 220px;
+      overflow: auto;
+      display: grid;
+      gap: 8px;
+      padding-right: 4px;
+    }
+
+    .log-entry {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.045);
+      border: 1px solid rgba(255,255,255,0.07);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 12px;
+      color: #d9e5ff;
+    }
+
+    .log-entry.err {
+      border-color: rgba(255,122,122,0.22);
+      background: rgba(255,122,122,0.07);
+      color: #ffd3d3;
+    }
+
+    .footnote {
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .small-muted {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+      margin-top: 6px;
+    }
+
+    @media (max-width: 1080px) {
+      .hero, .layout { grid-template-columns: 1fr; }
+      .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .buffer-meta { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      .shell { padding: 16px; }
+      .controls { grid-template-columns: 1fr; }
+      .summary-grid { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: 1fr; }
+      .action-row { width: 100%; }
+      button { flex: 1 1 auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <section class="hero">
+      <div class="panel hero-card">
+        <h1>Producer–Consumer Patterns × Buffer Structures</h1>
+        <p class="sub">
+          Producer–consumer is a <strong>concurrency pattern</strong>, not a data structure. Threads produce work, other threads consume it, and a buffer in the middle decouples their speeds. This page lets you mix the thread topology with different buffer structures so you can see that the <strong>pattern</strong> and the <strong>buffer choice</strong> are separate design decisions.
+        </p>
+        <div class="badge-row">
+          <span class="badge"><span class="dot" style="color:#69e2c2"></span>Pattern = who contends</span>
+          <span class="badge"><span class="dot" style="color:#7c9cff"></span>Buffer = how items are stored</span>
+          <span class="badge"><span class="dot" style="color:#f4b74a"></span>CAS appears when ownership is shared</span>
+          <span class="badge"><span class="dot" style="color:#b993ff"></span>Sequence numbers protect MPMC slots</span>
+        </div>
+      </div>
+
+      <div class="panel hero-card">
+        <div class="summary-grid">
+          <div class="mini">
+            <div class="k">Best case</div>
+            <div class="v"><strong>SPSC</strong> with a ring buffer is the cleanest and fastest pipeline.</div>
+          </div>
+          <div class="mini">
+            <div class="k">Common upgrade</div>
+            <div class="v"><strong>MPSC</strong> is typical for loggers, event buses, and fan-in pipelines.</div>
+          </div>
+          <div class="mini">
+            <div class="k">Broadcast note</div>
+            <div class="v"><strong>SPMC</strong> is less common; one SPSC per consumer is often simpler.</div>
+          </div>
+          <div class="mini">
+            <div class="k">HFT heuristic</div>
+            <div class="v">Avoid <strong>MPMC</strong> in the hot path unless you really need true many-to-many.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel controls">
+      <div class="field">
+        <label for="pattern">Thread pattern</label>
+        <select id="pattern">
+          <option value="SPSC">SPSC — Single Producer / Single Consumer</option>
+          <option value="MPSC">MPSC — Multi Producer / Single Consumer</option>
+          <option value="SPMC">SPMC — Single Producer / Multi Consumer</option>
+          <option value="MPMC">MPMC — Multi Producer / Multi Consumer</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="bufferType">Buffer structure</label>
+        <select id="bufferType">
+          <option value="ring">Ring buffer (circular array)</option>
+          <option value="queue">Linear queue / linked-list style</option>
+          <option value="priority">Priority queue</option>
+          <option value="sorted">Sorted structure / RB-tree style</option>
+          <option value="slot">Single atomic slot</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="nRange">Buffer size n</label>
+        <input id="nRange" type="range" min="1" max="24" step="1" value="8" />
+        <div class="range-readout" id="nReadout">n = 8</div>
+      </div>
+
+      <div class="field">
+        <label for="nextValue">Next produced value</label>
+        <input id="nextValue" type="number" value="10" step="1" />
+      </div>
+
+      <div class="field">
+        <label for="priorityInput">Priority / key</label>
+        <input id="priorityInput" type="number" value="50" step="1" />
+        <div class="small-muted">Used by priority queue and sorted structure.</div>
+      </div>
+
+      <div class="field">
+        <label>Actions</label>
+        <div class="action-row">
+          <button id="pushBtn">Produce</button>
+          <button id="popBtn" class="warn">Consume</button>
+          <button id="burstBtn" class="secondary">Burst ×3</button>
+          <button id="resetBtn" class="danger">Reset</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="layout">
+      <div class="panel card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title" id="patternTitle">SPSC</h2>
+            <p class="card-desc" id="patternDesc"></p>
+          </div>
+          <div class="chip-row" id="patternChips"></div>
+        </div>
+
+        <div class="stats" id="patternStats"></div>
+
+        <div class="canvas-wrap">
+          <svg id="topologySvg" viewBox="0 0 760 320" aria-label="Thread topology"></svg>
+        </div>
+
+        <div class="callout" id="patternCallout"></div>
+      </div>
+
+      <div class="panel card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title" id="bufferTitle">Ring buffer</h2>
+            <p class="card-desc" id="bufferDesc"></p>
+          </div>
+          <div class="chip-row" id="bufferChips"></div>
+        </div>
+
+        <div class="buffer-meta" id="bufferMeta"></div>
+        <div class="buffer-grid" id="bufferGrid"></div>
+        <div class="callout" id="bufferCallout"></div>
+
+        <div class="log" id="log"></div>
+        <div class="footnote" id="footnote"></div>
+      </div>
+    </section>
+
+    <section class="panel decision">
+      <pre id="decisionTree"></pre>
+    </section>
+  </div>
+
+  <script>
+    const PATTERNS = {
+      SPSC: {
+        title: 'SPSC — Single Producer, Single Consumer',
+        stars: '★☆☆☆',
+        desc: 'Two indices, each owned by one thread. No CAS, no locks, just acquire/release on the indices. This is the cleanest and fastest producer-consumer design.',
+        latency: '~10–30 ns',
+        mechanism: 'Acquire/release only',
+        aba: 'No',
+        contention: 'None',
+        use: 'Market data feed, strict 1-to-1 pipeline',
+        callout: 'Best hot-path architecture: network → decode → strategy → order, with one SPSC queue per hop. That design avoids shared writable indices and keeps the critical path simple.',
+        chips: ['no CAS', 'head owned by consumer', 'tail owned by producer'],
+        producers: 1,
+        consumers: 1,
+        contendHead: false,
+        contendTail: false,
+        seq: false,
+      },
+      MPSC: {
+        title: 'MPSC — Multi Producer, Single Consumer',
+        stars: '★★★☆',
+        desc: 'Multiple producers race to claim the next tail slot via CAS. The consumer is still single and reads sequentially with no contention on head.',
+        latency: '~50–150 ns',
+        mechanism: 'CAS on tail',
+        aba: 'Linked-list variant: yes',
+        contention: 'Tail only',
+        use: 'Logger, event bus, fan-in to one worker',
+        callout: 'This is the most common upgrade from SPSC. If performance matters, a common redesign is to give each producer its own SPSC queue into one consumer instead of sharing one MPSC queue.',
+        chips: ['CAS on tail', 'single consumer', 'fan-in'],
+        producers: 3,
+        consumers: 1,
+        contendHead: false,
+        contendTail: true,
+        seq: true,
+      },
+      SPMC: {
+        title: 'SPMC — Single Producer, Multi Consumer',
+        stars: '★★★☆',
+        desc: 'The producer is uncontended, but multiple consumers race to claim the next readable slot via CAS on head. This is less common in practice.',
+        latency: '~50–150 ns',
+        mechanism: 'CAS on head',
+        aba: 'Rare in practice',
+        contention: 'Head only',
+        use: 'Fan-out, work distribution, worker pool',
+        callout: 'Broadcast is often implemented as one SPSC queue per consumer rather than a shared SPMC queue. It uses more memory, but the behaviour is simpler and the fast path is usually better.',
+        chips: ['CAS on head', 'single producer', 'fan-out / work steal'],
+        producers: 1,
+        consumers: 3,
+        contendHead: true,
+        contendTail: false,
+        seq: false,
+      },
+      MPMC: {
+        title: 'MPMC — Multi Producer, Multi Consumer',
+        stars: '★★★★',
+        desc: 'Both ends are contended. Producers and consumers need CAS on shared indices, and the classic lock-free ring uses per-slot sequence numbers so a slot cannot be consumed before its write is complete.',
+        latency: '~100–300 ns',
+        mechanism: 'CAS on head + tail + per-slot sequence numbers',
+        aba: 'Avoided by sequence numbers',
+        contention: 'Both ends',
+        use: 'General thread pool queue',
+        callout: 'This is the famous Dmitry Vyukov style queue. It is excellent engineering, but architecturally the best MPMC queue is often the one you managed to avoid in the hot path.',
+        chips: ['CAS both ends', 'sequence numbers', 'true many-to-many'],
+        producers: 3,
+        consumers: 3,
+        contendHead: true,
+        contendTail: true,
+        seq: true,
+      }
+    };
+
+    const BUFFERS = {
+      ring: {
+        title: 'Ring buffer (circular array)',
+        desc: 'Fixed size, no allocation, cache-friendly. This is the default low-latency choice when you can tolerate bounded capacity.',
+        why: 'Excellent for HFT-style pipelines because it avoids heap allocation and has predictable memory layout.',
+        tags: ['fixed size', 'cache friendly', 'bounded'],
+        note: 'Full means new writes are rejected in this demo. Real systems may spin, drop, block, or backpressure instead.'
+      },
+      queue: {
+        title: 'Linear queue / linked-list style',
+        desc: 'Simple FIFO semantics. In production this can be unbounded, but here it is shown with a demo cap of n so you can compare shapes directly.',
+        why: 'Good for conceptual clarity. The linked-list variant is easier to reason about, but heap allocation hurts latency-sensitive workloads.',
+        tags: ['FIFO', 'simple', 'allocation heavy'],
+        note: 'Real linked-list queues are conceptually unbounded; this demo caps them at n for consistent visuals.'
+      },
+      priority: {
+        title: 'Priority queue',
+        desc: 'Consumers want the highest-priority item, not the oldest one. The queue orders by priority rather than insertion time.',
+        why: 'Useful when urgent work should jump ahead of older work.',
+        tags: ['highest priority first', 'heap-like behaviour', 'not FIFO'],
+        note: 'Consume pops the highest-priority item. Try changing the priority input before producing.'
+      },
+      sorted: {
+        title: 'Sorted structure / RB-tree style',
+        desc: 'Consumers need ordered access, not just highest priority. This is close to order-book style behaviour where ordered lookup matters.',
+        why: 'Better match when you care about maintaining a continuously ordered set.',
+        tags: ['ordered access', 'tree-like', 'order-book flavour'],
+        note: 'Items are inserted in sorted order by key. Consume removes the smallest key in this demo.'
+      },
+      slot: {
+        title: 'Single atomic slot',
+        desc: 'You only care about the latest value, not every value. A fresh write overwrites the old one.',
+        why: 'Great for latest-price snapshots or state propagation where old values are irrelevant once superseded.',
+        tags: ['latest only', 'overwrite', 'capacity 1'],
+        note: 'For this structure, n does not change logical capacity. It is always a single slot.'
+      }
+    };
+
+    const state = {
+      pattern: 'SPSC',
+      bufferType: 'ring',
+      n: 8,
+      nextValue: 10,
+      nextPriority: 50,
+      data: [],
+      head: 0,
+      tail: 0,
+      log: []
+    };
+
+    const patternEl = document.getElementById('pattern');
+    const bufferEl = document.getElementById('bufferType');
+    const nRangeEl = document.getElementById('nRange');
+    const nReadoutEl = document.getElementById('nReadout');
+    const nextValueEl = document.getElementById('nextValue');
+    const priorityInputEl = document.getElementById('priorityInput');
+    const logEl = document.getElementById('log');
+
+    function pushLog(text, isErr = false) {
+      state.log.unshift({ text, isErr });
+      state.log = state.log.slice(0, 18);
+    }
+
+    function effectiveCapacity() {
+      return state.bufferType === 'slot' ? 1 : state.n;
+    }
+
+    function resetData() {
+      state.data = [];
+      state.head = 0;
+      state.tail = 0;
+      state.log = [];
+      pushLog('reset() → cleared buffer and indices');
+    }
+
+    function makeItem() {
+      const value = Number(nextValueEl.value || state.nextValue || 0);
+      const prio = Number(priorityInputEl.value || state.nextPriority || 0);
+      state.nextValue = value + 1;
+      nextValueEl.value = state.nextValue;
+      return {
+        id: value,
+        value,
+        priority: prio,
+        seq: Date.now() + Math.random()
+      };
+    }
+
+    function produceOne() {
+      const item = makeItem();
+      const cap = effectiveCapacity();
+
+      if (state.bufferType === 'slot') {
+        const overwritten = state.data.length ? state.data[0] : null;
+        state.data = [item];
+        pushLog(overwritten
+          ? `produce(${item.value}) overwrote latest value ${overwritten.value}`
+          : `produce(${item.value}) stored latest value`);
+        return;
+      }
+
+      if (state.data.length >= cap) {
+        pushLog(`produce(${item.value}) rejected — buffer full at n=${cap}`, true);
+        return;
+      }
+
+      if (state.bufferType === 'ring') {
+        const slot = state.tail % cap;
+        state.data.push(item);
+        pushLog(`produce(${item.value}) claimed tail slot [${slot}] → tail ${state.tail}→${state.tail + 1}`);
+        state.tail += 1;
+        return;
+      }
+
+      if (state.bufferType === 'queue') {
+        state.data.push(item);
+        state.tail += 1;
+        pushLog(`produce(${item.value}) appended to FIFO tail`);
+        return;
+      }
+
+      if (state.bufferType === 'priority') {
+        state.data.push(item);
+        state.data.sort((a, b) => b.priority - a.priority || a.value - b.value);
+        pushLog(`produce(${item.value}, prio=${item.priority}) inserted by priority`);
+        state.tail += 1;
+        return;
+      }
+
+      if (state.bufferType === 'sorted') {
+        state.data.push(item);
+        state.data.sort((a, b) => a.priority - b.priority || a.value - b.value);
+        pushLog(`produce(${item.value}, key=${item.priority}) inserted into sorted order`);
+        state.tail += 1;
+      }
+    }
+
+    function consumeOne() {
+      if (!state.data.length) {
+        pushLog('consume() failed — buffer empty', true);
+        return;
+      }
+
+      if (state.bufferType === 'slot') {
+        const item = state.data.pop();
+        pushLog(`consume() read latest value ${item.value}`);
+        return;
+      }
+
+      if (state.bufferType === 'ring') {
+        const cap = effectiveCapacity();
+        const slot = state.head % cap;
+        const item = state.data.shift();
+        pushLog(`consume() read ${item.value} from head slot [${slot}] → head ${state.head}→${state.head + 1}`);
+        state.head += 1;
+        return;
+      }
+
+      if (state.bufferType === 'queue') {
+        const item = state.data.shift();
+        state.head += 1;
+        pushLog(`consume() popped FIFO head value ${item.value}`);
+        return;
+      }
+
+      if (state.bufferType === 'priority') {
+        const item = state.data.shift();
+        state.head += 1;
+        pushLog(`consume() took highest priority value ${item.value} (prio=${item.priority})`);
+        return;
+      }
+
+      if (state.bufferType === 'sorted') {
+        const item = state.data.shift();
+        state.head += 1;
+        pushLog(`consume() removed lowest key value ${item.value} (key=${item.priority})`);
+      }
+    }
+
+    function renderPattern() {
+      const p = PATTERNS[state.pattern];
+      document.getElementById('patternTitle').textContent = p.title;
+      document.getElementById('patternDesc').textContent = p.desc;
+      document.getElementById('patternCallout').textContent = p.callout;
+
+      document.getElementById('patternChips').innerHTML = [
+        `<span class="chip">${p.stars}</span>`,
+        ...p.chips.map(c => `<span class="chip">${c}</span>`)
+      ].join('');
+
+      document.getElementById('patternStats').innerHTML = [
+        ['Latency', p.latency],
+        ['Mechanism', p.mechanism],
+        ['ABA problem?', p.aba],
+        ['Use when', p.use]
+      ].map(([k, v]) => `
+        <div class="stat">
+          <div class="label">${k}</div>
+          <div class="value">${v}</div>
+        </div>
+      `).join('');
+
+      renderTopologySvg();
+    }
+
+    function renderTopologySvg() {
+      const p = PATTERNS[state.pattern];
+      const svg = document.getElementById('topologySvg');
+      const W = 760, H = 320;
+      const centerX = 380, centerY = 160;
+      const boxW = 220, boxH = 92;
+      const producerYs = p.producers === 1 ? [160] : p.producers === 2 ? [115, 205] : [90, 160, 230];
+      const consumerYs = p.consumers === 1 ? [160] : p.consumers === 2 ? [115, 205] : [90, 160, 230];
+      const producerX = 110;
+      const consumerX = 650;
+
+      const arrow = `
+        <defs>
+          <marker id="arrowHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M1 1 L9 5 L1 9" fill="none" stroke="context-stroke" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+          </marker>
+          <filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+      `;
+
+      const producerNodes = producerYs.map((y, i) => node(producerX, y, `P${i+1}`, '#7c9cff')).join('');
+      const consumerNodes = consumerYs.map((y, i) => node(consumerX, y, `C${i+1}`, '#69e2c2')).join('');
+
+      const prodArrows = producerYs.map(y => line(producerX + 34, y, centerX - boxW/2 + 8, y, p.contendTail ? '#f4b74a' : '#7c9cff')).join('');
+      const consArrows = consumerYs.map(y => line(centerX + boxW/2 - 8, y, consumerX - 34, y, p.contendHead ? '#f4b74a' : '#69e2c2')).join('');
+
+      const box = `
+        <rect x="${centerX - boxW/2}" y="${centerY - boxH/2}" width="${boxW}" height="${boxH}" rx="26"
+          fill="rgba(124,156,255,0.12)" stroke="rgba(255,255,255,0.16)" />
+        <rect x="${centerX - boxW/2 + 12}" y="${centerY - boxH/2 + 12}" width="${boxW - 24}" height="${boxH - 24}" rx="18"
+          fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.07)" />
+        <text x="${centerX}" y="${centerY - 8}" text-anchor="middle" font-size="22" font-weight="800" fill="#edf3ff">${state.bufferType === 'slot' ? 'Latest-value slot' : 'Shared buffer'}</text>
+        <text x="${centerX}" y="${centerY + 18}" text-anchor="middle" font-size="13" fill="#9eb0cf">${BUFFERS[state.bufferType].title}</text>
+      `;
+
+      const labels = `
+        ${labelBubble(centerX - 46, centerY - 66, p.contendTail ? 'tail is shared → CAS' : 'tail owned cleanly', p.contendTail ? '#f4b74a' : '#7c9cff')}
+        ${labelBubble(centerX + 46, centerY + 70, p.contendHead ? 'head is shared → CAS' : 'head owned cleanly', p.contendHead ? '#f4b74a' : '#69e2c2')}
+        ${p.seq ? labelBubble(centerX, centerY + 120, 'per-slot sequence numbers matter here', '#b993ff') : ''}
+      `;
+
+      svg.innerHTML = `${arrow}
+        <rect x="0" y="0" width="760" height="320" rx="24" fill="rgba(255,255,255,0.015)"></rect>
+        ${prodArrows}
+        ${consArrows}
+        ${producerNodes}
+        ${consumerNodes}
+        ${box}
+        ${labels}
+      `;
+    }
+
+    function node(x, y, label, color) {
+      return `
+        <circle cx="${x}" cy="${y}" r="30" fill="${hexToRgba(color, 0.14)}" stroke="${color}" stroke-width="2.2" filter="url(#glow)"></circle>
+        <text x="${x}" y="${y + 2}" text-anchor="middle" font-size="18" font-weight="800" fill="#edf3ff">${label}</text>
+      `;
+    }
+
+    function line(x1, y1, x2, y2, color) {
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="4" stroke-linecap="round" marker-end="url(#arrowHead)"></line>`;
+    }
+
+    function labelBubble(x, y, text, color) {
+      const w = Math.max(150, text.length * 6.7 + 24);
+      const h = 28;
+      return `
+        <g transform="translate(${x - w/2}, ${y - h/2})">
+          <rect width="${w}" height="${h}" rx="14" fill="${hexToRgba(color, 0.14)}" stroke="${hexToRgba(color, 0.55)}"></rect>
+          <text x="${w/2}" y="18" text-anchor="middle" font-size="12" fill="#edf3ff">${text}</text>
+        </g>
+      `;
+    }
+
+    function renderBuffer() {
+      const b = BUFFERS[state.bufferType];
+      const cap = effectiveCapacity();
+      document.getElementById('bufferTitle').textContent = b.title;
+      document.getElementById('bufferDesc').textContent = b.desc;
+      document.getElementById('bufferCallout').textContent = b.why;
+      document.getElementById('bufferChips').innerHTML = b.tags.map(t => `<span class="chip">${t}</span>`).join('');
+
+      const size = state.data.length;
+      const full = size >= cap;
+      const meta = [
+        ['Size', `${size}/${cap}${state.bufferType === 'slot' ? ' (logical cap 1)' : ''}`],
+        ['Head', state.bufferType === 'slot' ? 'latest read' : state.head],
+        ['Tail', state.bufferType === 'slot' ? 'latest write' : state.tail],
+        ['State', size === 0 ? 'EMPTY' : full ? 'FULL' : 'ACTIVE']
+      ];
+      document.getElementById('bufferMeta').innerHTML = meta.map(([k, v]) => `
+        <div class="stat"><div class="label">${k}</div><div class="value">${v}</div></div>
+      `).join('');
+
+      const grid = document.getElementById('bufferGrid');
+      if (state.bufferType === 'slot') {
+        const item = state.data[0];
+        grid.innerHTML = `
+          <div class="slot ${item ? 'filled overwrite' : ''}">
+            <div class="slot-tag">latest only</div>
+            <div class="slot-label">${item ? item.value : '·'}</div>
+            <div class="slot-sub">${item ? 'replaced on next write' : 'empty slot'}</div>
+          </div>
+        `;
+      } else if (state.bufferType === 'ring') {
+        const cells = [];
+        for (let i = 0; i < cap; i++) {
+          const relative = i - (state.head % cap);
+          const idxInQueue = relative < 0 ? relative + cap : relative;
+          const item = idxInQueue < state.data.length ? state.data[idxInQueue] : null;
+          const classes = [item ? 'filled' : ''];
+          if (state.data.length > 0 && i === (state.head % cap)) classes.push('idx-head');
+          if (i === (state.tail % cap)) classes.push('idx-tail');
+          cells.push(`
+            <div class="slot ${classes.join(' ')}">
+              <div class="slot-tag">[${i}]</div>
+              <div class="slot-label">${item ? item.value : '·'}</div>
+              <div class="slot-sub">${item ? 'occupied' : 'free'}</div>
+            </div>
+          `);
+        }
+        grid.innerHTML = cells.join('');
+      } else if (state.bufferType === 'queue') {
+        const cells = Array.from({ length: cap }, (_, i) => {
+          const item = state.data[i] || null;
+          const cls = item ? 'filled' : '';
+          const headCls = size > 0 && i === 0 ? 'idx-head' : '';
+          const tailCls = i === Math.min(size, cap - 1) && size < cap ? 'idx-tail' : '';
+          return `
+            <div class="slot ${cls} ${headCls} ${tailCls}">
+              <div class="slot-tag">FIFO</div>
+              <div class="slot-label">${item ? item.value : '·'}</div>
+              <div class="slot-sub">${item ? `age ${i}` : 'empty node'}</div>
+            </div>
+          `;
+        });
+        grid.innerHTML = cells.join('');
+      } else if (state.bufferType === 'priority') {
+        const cells = Array.from({ length: cap }, (_, i) => {
+          const item = state.data[i] || null;
+          return `
+            <div class="slot ${item ? 'filled prio' : ''} ${i === 0 && item ? 'idx-head' : ''}">
+              <div class="slot-tag">prio ${item ? item.priority : '—'}</div>
+              <div class="slot-label">${item ? item.value : '·'}</div>
+              <div class="slot-sub">${i === 0 && item ? 'next out' : item ? 'waiting' : 'empty'}</div>
+            </div>
+          `;
+        });
+        grid.innerHTML = cells.join('');
+      } else if (state.bufferType === 'sorted') {
+        const cells = Array.from({ length: cap }, (_, i) => {
+          const item = state.data[i] || null;
+          return `
+            <div class="slot ${item ? 'filled sorted' : ''} ${i === 0 && item ? 'idx-head' : ''}">
+              <div class="slot-tag">key ${item ? item.priority : '—'}</div>
+              <div class="slot-label">${item ? item.value : '·'}</div>
+              <div class="slot-sub">${i === 0 && item ? 'lowest key' : item ? 'ordered' : 'empty'}</div>
+            </div>
+          `;
+        });
+        grid.innerHTML = cells.join('');
+      }
+
+      document.getElementById('footnote').textContent = b.note;
+    }
+
+    function renderLog() {
+      logEl.innerHTML = state.log.map(entry => `
+        <div class="log-entry ${entry.isErr ? 'err' : ''}">${escapeHtml(entry.text)}</div>
+      `).join('');
+    }
+
+    function renderDecisionTree() {
+      document.getElementById('decisionTree').textContent =
+`Practical decision tree for HFT:
+
+Do you have exactly 1 producer and 1 consumer?
+  YES → SPSC. Always. Don’t think twice.
+
+Multiple producers, one consumer?
+  → MPSC ring (CAS on tail + sequence numbers)
+  → or redesign: can each producer have its own SPSC to the consumer?
+     fan-in at the consumer is often faster than one shared MPSC.
+
+Need broadcast so each consumer sees all messages?
+  → SPMC, or more commonly: one SPSC per consumer.
+
+True many-to-many?
+  → Vyukov-style MPMC, or a library queue.
+  → But in latency-sensitive systems, architecture is usually designed to avoid this.`;
+    }
+
+    function render() {
+      renderPattern();
+      renderBuffer();
+      renderLog();
+      renderDecisionTree();
+      nReadoutEl.textContent = `n = ${state.n}${state.bufferType === 'slot' ? ' (slot still has logical cap 1)' : ''}`;
+    }
+
+    function syncFromInputs({ preserveData = true } = {}) {
+      const oldCap = effectiveCapacity();
+      state.pattern = patternEl.value;
+      state.bufferType = bufferEl.value;
+      state.n = Number(nRangeEl.value);
+      state.nextValue = Number(nextValueEl.value || state.nextValue || 0);
+      state.nextPriority = Number(priorityInputEl.value || state.nextPriority || 0);
+
+      if (!preserveData) {
+        resetData();
+        return;
+      }
+
+      const newCap = effectiveCapacity();
+      if (state.bufferType === 'slot') {
+        state.data = state.data.length ? [state.data[state.data.length - 1]] : [];
+        state.head = 0;
+        state.tail = state.data.length ? 1 : 0;
+        pushLog('switched to single atomic slot → kept only latest item');
+      } else if (state.data.length > newCap) {
+        state.data = state.data.slice(0, newCap);
+        pushLog(`resized buffer from ${oldCap} to ${newCap} → truncated to fit`, true);
+      }
+    }
+
+    function hexToRgba(hex, a) {
+      const clean = hex.replace('#', '');
+      const bigint = parseInt(clean, 16);
+      const r = (bigint >> 16) & 255;
+      const g = (bigint >> 8) & 255;
+      const b = bigint & 255;
+      return `rgba(${r}, ${g}, ${b}, ${a})`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    patternEl.addEventListener('change', () => { syncFromInputs(); render(); });
+    bufferEl.addEventListener('change', () => { syncFromInputs(); render(); });
+    nRangeEl.addEventListener('input', () => { syncFromInputs(); render(); });
+    nextValueEl.addEventListener('change', () => { syncFromInputs(); render(); });
+    priorityInputEl.addEventListener('change', () => { syncFromInputs(); render(); });
+
+    document.getElementById('pushBtn').addEventListener('click', () => { syncFromInputs(); produceOne(); render(); });
+    document.getElementById('popBtn').addEventListener('click', () => { syncFromInputs(); consumeOne(); render(); });
+    document.getElementById('burstBtn').addEventListener('click', () => {
+      syncFromInputs();
+      for (let i = 0; i < 3; i++) {
+        priorityInputEl.value = Number(priorityInputEl.value || 0) + (i === 0 ? 0 : 7);
+        syncFromInputs();
+        produceOne();
+      }
+      render();
+    });
+    document.getElementById('resetBtn').addEventListener('click', () => { syncFromInputs({ preserveData: false }); render(); });
+
+    // Seed a small example.
+    pushLog('ready() → choose a thread pattern and buffer structure');
+    state.data = [
+      { id: 1, value: 7, priority: 80 },
+      { id: 2, value: 8, priority: 35 },
+      { id: 3, value: 9, priority: 60 }
+    ];
+    state.tail = 3;
+    render();
+  </script>
+</body>
+</html>
